@@ -54,6 +54,7 @@ Mobs/QuestMobMarker.lua
 Mobs/ObjectProgress.lua
 Mobs/MobHelperItems.lua
 Mobs/MobTextItems.lua
+Mobs/MobPartyNeeds.lua
 Items/BagQuestItems.lua
 Compat/Nameplates.lua
 UI/Options/Widgets.lua

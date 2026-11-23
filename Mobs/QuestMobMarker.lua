@@ -85,21 +85,36 @@ local function noteNear(titles)
     if changed and NA.Tracker then NA.Tracker.RequestRefresh() end
 end
 
--- Reads the unit's tooltip. Returns a list of { title, fractions, open } (one per quest the
--- tooltip names; "open" counts objective lines like 3/10 that are not finished) and the raw lines.
+-- Reads the unit's tooltip. Returns a list of { title, fractions, open, party } (one per quest the
+-- tooltip names; "open" counts YOUR objective lines like 3/10 that are not finished; in a group the
+-- lines under a party member's name go to party = { { name, progress } }, Mobs/MobPartyNeeds.lua)
+-- and the raw lines.
 local function readTooltip(unit)
     local quests, raw = {}, {}
     if C_TooltipInfo and C_TooltipInfo.GetUnit and Enum and Enum.TooltipDataLineType then
         local okT, data = pcall(C_TooltipInfo.GetUnit, unit)
         if okT and type(data) == "table" and data.lines then
             local QT = Enum.TooltipDataLineType.QuestTitle
+            local QP = Enum.TooltipDataLineType.QuestPlayer
+            local MP = NA.MobPartyNeeds
+            local party = MP and MP.PartyNames() or {}
+            local me = UnitName("player")
             local cur
             for _, line in ipairs(data.lines) do
                 local text = line.leftText
-                if #raw < 12 then raw[#raw + 1] = tostring(line.type) .. ": " .. tostring(text) end
+                if #raw < 24 then raw[#raw + 1] = tostring(line.type) .. ": " .. tostring(text) end
                 if line.type == QT and text then
                     cur = { title = text, fractions = 0, open = 0 }
                     quests[#quests + 1] = cur
+                elseif cur and text and ((QP and line.type == QP) or party[text] or text == me) then
+                    -- a player's name: the lines under it are theirs (yours when it is your name)
+                    cur.who = (text ~= me) and text or nil
+                elseif cur and cur.who and text then
+                    local a, b = text:match("(%d+)%s*/%s*(%d+)")
+                    if a and tonumber(a) < tonumber(b) then
+                        cur.party = cur.party or {}
+                        cur.party[#cur.party + 1] = { name = cur.who, progress = a .. "/" .. b }
+                    end
                 elseif cur and text then
                     local a, b = text:match("(%d+)%s*/%s*(%d+)")
                     if a then
@@ -144,16 +159,21 @@ local function stillNeeded(t, unitName)
     return true
 end
 
--- Is this unit part of a quest that still needs it? Returns bool, method, open quest titles, raw tooltip.
+-- Is this unit part of a quest that still needs it? Returns bool, method, open quest titles, raw
+-- tooltip, the tooltip's quests, and the quests only party members still need from it.
 local function isQuestMob(unit)
     local quests, raw = readTooltip(unit)
     if #quests > 0 then
         local name = UnitName(unit)
-        local titles = {}
+        local titles, partyOnly = {}, {}
         for _, t in ipairs(quests) do
-            if stillNeeded(t, name) then titles[#titles + 1] = t.title end
+            if stillNeeded(t, name) then
+                titles[#titles + 1] = t.title
+            elseif t.party then
+                partyOnly[#partyOnly + 1] = { title = t.title, members = t.party }
+            end
         end
-        return #titles > 0, "tooltip", titles, raw, quests
+        return #titles > 0 or #partyOnly > 0, "tooltip", titles, raw, quests, partyOnly
     end
     if C_QuestLog.UnitIsRelatedToActiveQuest then
         local ok, r = pcall(C_QuestLog.UnitIsRelatedToActiveQuest, unit)
@@ -282,9 +302,21 @@ function Marker.UpdateUnit(unit)
     local plate = getPlate(unit)
     if not plate then return end
     applyPlateMode(plate)
-    local related, method, titles, raw, quests = false, "off", {}, {}, nil
+    local related, method, titles, raw, quests, partyOnly = false, "off", {}, {}, nil, nil
     if NA.db.markQuestMobs and not quiet() and UnitCanAttack("player", unit) and not UnitIsPlayer(unit) and not UnitIsDead(unit) then
-        related, method, titles, raw, quests = isQuestMob(unit)
+        related, method, titles, raw, quests, partyOnly = isQuestMob(unit)
+    end
+    -- only party members still need it (Mobs/MobPartyNeeds.lua): blue mark, not "near"
+    local forParty = related and #titles == 0 and partyOnly and #partyOnly > 0
+    local MP = NA.MobPartyNeeds
+    if MP then
+        if forParty then MP.Remember(UnitGUID(unit), partyOnly) else MP.Forget(UnitGUID(unit)) end
+    end
+    if forParty then
+        relatedUnits[unit] = nil
+        showMark(plate, unit, quests, titles)
+        MP.Style(overlays[plate], partyOnly)
+        return
     end
     -- it only gives helper items you already hold (Mobs/MobHelperItems.lua, QuestieDB): the mark
     -- stays, grey, and the mob no longer makes its quest "near"; for quests QuestieDB does not know,

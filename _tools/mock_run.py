@@ -968,6 +968,43 @@ function(env)
             MT._Dirty()
             out[#out+1] = "text items (want true false false false / use button true false): " .. tostring(a) .. " " .. tostring(b2) .. " " .. tostring(c) .. " " .. tostring(d) .. " / " .. tostring(e) .. " " .. tostring(f)
         end
+        -- party (Mobs/MobPartyNeeds.lua): you are done with the boars, party member Bob is not
+        do
+            local MP = NA.MobPartyNeeds
+            local e1 = #NA.errors
+            local realName, realTT = UnitName, C_TooltipInfo
+            Enum.TooltipDataLineType.QuestPlayer = 18
+            UnitName = function(u) if u == "player" then return "Me" elseif u == "party1" then return "Bob" end return "Bristleback Boar" end
+            function UnitGUID() return "Creature-0-1-2-3-999-0001" end
+            local function tip(lines) C_TooltipInfo = { GetUnit = function() return { lines = lines } end } end
+            NA.db.markQuestMobs = true
+            -- you done, Bob 10/14 (his name as a QuestPlayer line)
+            tip({ { type = 17, leftText = "Boar Hunt" }, { type = 8, leftText = "Bristleback Boar slain: 14/14" },
+                  { type = 18, leftText = "Bob" }, { type = 8, leftText = "Bristleback Boar slain: 10/14" } })
+            M.UpdateUnit("nameplate1")
+            local t1 = MP.TooltipLines("Creature-0-1-2-3-999-0001")
+            local near1 = tostring(M.IsQuestNear("Boar Hunt"))
+            -- same, but this server writes the name as a plain line (no QuestPlayer type)
+            tip({ { type = 17, leftText = "Boar Hunt" }, { type = 8, leftText = "Bristleback Boar slain: 14/14" },
+                  { type = 0, leftText = "Bob" }, { type = 8, leftText = "Bristleback Boar slain: 10/14" } })
+            M.UpdateUnit("nameplate1")
+            local t2 = MP.TooltipLines("Creature-0-1-2-3-999-0001")
+            -- you still need it yourself: normal mark, no party line
+            tip({ { type = 17, leftText = "Boar Hunt" }, { type = 8, leftText = "Bristleback Boar slain: 3/14" },
+                  { type = 18, leftText = "Bob" }, { type = 8, leftText = "Bristleback Boar slain: 10/14" } })
+            M.UpdateUnit("nameplate1")
+            local t3 = MP.TooltipLines("Creature-0-1-2-3-999-0001")
+            -- everyone done: no mark, no party line
+            tip({ { type = 17, leftText = "Boar Hunt" }, { type = 8, leftText = "Bristleback Boar slain: 14/14" },
+                  { type = 18, leftText = "Bob" }, { type = 8, leftText = "Bristleback Boar slain: 14/14" } })
+            M.UpdateUnit("nameplate1")
+            local t4 = MP.TooltipLines("Creature-0-1-2-3-999-0001")
+            UnitName, C_TooltipInfo = realName, realTT
+            out[#out+1] = "party (want Bob (10/14) near=false / Bob (10/14) / nil / nil): "
+                .. tostring(t1 and t1[1].text:match("Bob %(10/14%)")) .. " near=" .. near1 .. " / "
+                .. tostring(t2 and t2[1].text:match("Bob %(10/14%)")) .. " / " .. tostring(t3) .. " / " .. tostring(t4)
+                .. " new errors=" .. (#NA.errors - e1)
+        end
         local okH, errH = pcall(function() NA.QuestieDBHelp.Show(); NA.QuestieDBHelp.Hide(); NA.QuestieDBHelp.Show(); NA.QuestieDBHelp.Hide() end)
         local enabled = false
         C_AddOns = { EnableAddOn = function(n) if n == "QuestieDB" then enabled = true end end,
