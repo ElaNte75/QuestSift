@@ -228,6 +228,7 @@ function W.Note(parent, text)
     t:SetPoint("RIGHT", f, "RIGHT", 0, 0)
     t:SetJustifyV("TOP")
     t:SetText(text)
+    f.text = t -- so a page can change it later
     return f
 end
 
@@ -318,6 +319,7 @@ function W.Button(parent, text, width, height, onClick)
     local fs = W.Text(b, S.font, C.gold)
     fs:SetPoint("CENTER", 0, 0)
     fs:SetText(text)
+    b.text = fs
     b:SetScript("OnEnter", function() b:SetOutlineColor(unpack(C.gold)); bg:SetColorTexture(unpack(C.buttonHover)) end)
     b:SetScript("OnLeave", function() b:SetOutlineColor(unpack(C.controlBorder)); bg:SetColorTexture(unpack(C.buttonBg)) end)
     b:SetScript("OnMouseDown", function() fs:SetPoint("CENTER", 1, -1) end)

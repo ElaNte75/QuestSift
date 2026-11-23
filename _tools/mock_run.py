@@ -36,7 +36,7 @@ local function newObj(kind)
         if k == "GetPoint" then return function() return "TOPRIGHT", nil, "TOPRIGHT", 0, -26 end end
         if k == "GetEffectiveScale" then return function() return 1 end end
         if k == "CreateFontString" or k == "CreateTexture" then return function() return newObj("region") end end
-        if k == "HookScript" then return function(self, ev, fn) self._hook = fn end end
+        if k == "HookScript" then return function(self, ev, fn) rawset(self, "_hook_" .. tostring(ev), fn); if ev ~= "OnTooltipSetUnit" then self._hook = fn end end end
         if k == "SetScript" then return function(self, ev, fn) self["_s_" .. ev] = fn end end
         if k == "GetScript" then return function(self, ev) return rawget(self, "_s_" .. ev) end end
         if k == "GetFrameLevel" then return function() return 1 end end
@@ -124,6 +124,29 @@ C_SuperTrack = { GetSuperTrackedQuestID = function() return _G.mockFocus end,
 C_QuestLog.GetQuestsOnMap = function(id) return { {questID = 1, x = 0.58, y = 0.5}, {questID = 2, x = 0.51, y = 0.5}, {questID = 3, x = 0.65, y = 0.5} } end
 GetQuestLogCompletionText =function(i) if i == 3 then return "Find Longwalker Malah near the edge." end return "" end
 GetQuestLogQuestText = function(i) return "desc", "objective text" end
+
+-- a fake QuestieDB: quest 50 (done) asks for item 7777, quest 60 (not taken) hands out item 4242
+mockQDB = { quests = { [50] = { name = "Old Quest", objectives = { {}, {}, { { 7777, "Old Letter" } } } },
+                       [60] = { name = "Frostmaw", sourceItemId = 4242, requiredSourceItems = { 5810 } } },
+            items = { [4242] = { class = 12 }, [5810] = { class = 12 } } }
+QuestDB = { Get = function(id, key) local q = mockQDB.quests[id]; return q and q[key] end,
+            GetAllIds = function() return { 50, 60 } end,
+            Exists = function(id) return mockQDB.quests[id] ~= nil end }
+ItemDB = { Get = function(id, key) local i = mockQDB.items[id]; return i and i[key] end }
+-- quest 2 (Mazzranache, in the log): the giver hands you 4343, a Fresh Carcass (5811) from Feral
+-- Mountain Lions is needed but not counted, Prairie Wolf Heart (5101) from Prairie Wolves is counted
+mockQDB.quests[2] = { name = "Mazzranache", sourceItemId = 4343, requiredSourceItems = { 5811 },
+    objectives = { { { 901, "Bristleback Quilboar" } }, {}, { { 5101 } } }, finishedBy = { { 900 } },
+    extraObjectives = { { nil, 0, "Use the Fresh Carcass to lure Frostmaw", 1 } } }
+mockQDB.items[4343] = { name = "Kodo Skin Scroll", class = 12 }
+mockQDB.items[5811] = { name = "Fresh Carcass", class = 12, npcDrops = { 2385 } }
+mockQDB.items[5101] = { name = "Prairie Wolf Heart", class = 12, npcDrops = { 902 } }
+mockNpcs = { [900] = { name = "Melor Stonehoof", zoneID = 1638 }, [2385] = { name = "Feral Mountain Lion", zoneID = 267 },
+             [901] = { name = "Bristleback Quilboar", zoneID = 215 }, [902] = { name = "Prairie Wolf", zoneID = 215 } }
+NpcDB = { Get = function(id, key) local n = mockNpcs[id]; return n and n[key] end }
+ObjectDB = { Get = function() return nil end }
+mockAreas = { [267] = "Hillsbrad Foothills", [1638] = "Thunder Bluff", [215] = "Mulgore" }
+strsplit = strsplit or function(sep, str) local t = {} for x in (str .. sep):gmatch("(.-)" .. sep:gsub("%-", "%%-")) do t[#t + 1] = x end return table.unpack(t) end
 
 -- load files in TOC order with the shared namespace
 local NA = {}
@@ -726,7 +749,14 @@ function(env)
     NA.db.mapArea = nil; NA.db.mapAreaColor = nil; WorldMapFrame = nil
     out[#out+1] = "map area paints (want UI-StatusBar, REDGRAD64, UI-QuestBlob-Inside): " .. table.concat(paints, ", ") .. " | drawn " .. table.concat(drawn, ",")
     -- options pages build
-    NA.Options.Open(); NA.Options.SelectPage("questinfo"); NA.Options.SelectPage("map"); NA.Options.frame:Hide()
+    do -- the Quest info page drawn as if QuestieDB were installed but turned off (the "Turn it on" button)
+        local realStatus = NA.QuestieDB.Status
+        NA.QuestieDB.Status = function() return "off" end
+        local e1 = #NA.errors
+        NA.Options.Open(); NA.Options.SelectPage("questinfo"); NA.Options.SelectPage("map"); NA.Options.frame:Hide()
+        NA.QuestieDB.Status = realStatus
+        out[#out+1] = "quest info page with QuestieDB off: new errors=" .. (#NA.errors - e1)
+    end
     -- minimap areas (UI/MinimapArea.lua): our inside colour, the game's back when off
     local mmPics = {}
     Minimap = { SetQuestBlobInsideTexture = function(_, f) mmPics[#mmPics+1] = (f:match("[^\\]+$")) end }
@@ -749,6 +779,7 @@ function(env)
     NA.QuestInfoWindow.Hide(); NA.db.listBackground = false; NA.ListLayout.ApplyLook(); NA.Options.frame:Hide()
     out[#out+1] = "look presets (want QuestSift=1.00 GearQuest=0.90 Midnight=0.81 Forest=0.85 Game=1.00 back=1.00/QuestSift): "
         .. table.concat(golds, " ") .. " new errors=" .. (#NA.errors - te)
+    NA.db.useQuestieDB = false
     do -- bag marks (Items/BagQuestItems.lua): squares of an unknown bag add-on (bag in the parent, slot in GetID)
         -- plus an action-bar-like button with the same picture but no bag (must not be marked)
         local bagWin = CreateFrame("Frame"); bagWin.GetID = function() return 0 end
@@ -788,7 +819,7 @@ function(env)
         if GameTooltip._hook then GameTooltip._hook(tip) end
         out[#out+1] = "bag tooltip after 3 refreshes (want one quest name): " .. table.concat(lines, " || ")
         NA.db.bagMarks = false; NA.BagQuestItems.Refresh(); local off = marks(); NA.db.bagMarks = nil
-        out[#out+1] = "bag marks (want Tick,Question,Tick,-,-,- / off -,-,-,-,-,-): " .. on .. " / " .. off
+        out[#out+1] = "bag marks (want Tick,-,Tick,-,-,- / off -,-,-,-,-,-): " .. on .. " / " .. off
         EnumerateFrames = nil
         NA.Options.Open(); NA.Options.SelectPage("bags"); NA.Options.frame:Hide()
     end
@@ -812,6 +843,141 @@ function(env)
             .. " onlyDone=" .. tostring(allDone) .. " filtersOff=" .. tostring(not anyOn) .. " back=" .. tostring(back)
             .. " / click ends=" .. tostring(ended) .. " flips=" .. tostring(flipped) .. " same=" .. tostring(fstate() == before)
     end
+    ;(function() -- QuestieDB (Data/QuestieDBLink.lua): keep / maybe / throw away in the bags
+        local QL = NA.QuestieDB
+        local e0 = #NA.errors
+        local oldIdx, oldDone = C_QuestLog.GetLogIndexForQuestID, C_QuestLog.IsQuestFlaggedCompleted
+        C_QuestLog.GetLogIndexForQuestID = function(id) if id <= 3 then return id end end
+        C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == 50 end
+        local found = tostring(QL.Found())
+        NA.db.useQuestieDB = true
+        local v1 = QL.Evaluate(7777, true); local v2 = QL.Evaluate(4242, true); local v3 = QL.Evaluate(5810, true)
+        local v4 = QL.Evaluate(1111, true)
+        NA.db.useQuestieDB = false; local v5 = tostring(QL.Evaluate(7777, true)); NA.db.useQuestieDB = true
+        out[#out+1] = "questiedb (want found=true junk maybe maybe unknown / off=nil): found=" .. found .. " " .. tostring(v1) .. " " .. tostring(v2)
+            .. " " .. tostring(v3) .. " " .. tostring(v4) .. " / off=" .. v5
+        -- bag marks: slot 2 Old Letter -> cross, new slot 6 (the Frostmaw scroll) -> question mark
+        bagItems[6] = { 4242, "Kodo Skin Scroll" }
+        local bagWin = CreateFrame("Frame"); bagWin.GetID = function() return 0 end
+        local btns = {}
+        for j = 1, 6 do
+            local b = CreateFrame("Button")
+            b.GetObjectType = function() return "Button" end
+            b.IsVisible = function() return true end
+            b.IsForbidden = function() return false end
+            b.GetID = function() return j end
+            b.GetParent = function() return bagWin end
+            local pic = bagItems[j][1] + 100000
+            b.icon = { GetTexture = function() return pic end }
+            b.CreateTexture = function(self) local t = CreateFrame("Texture"); t.SetTexture = function(tt, x) tt._tex = x:match("(%a+)$") end; if rawget(self, "_n") == 1 then rawset(self, "_mark", t) end; rawset(self, "_n", (rawget(self, "_n") or 0) + 1); return t end
+            btns[j] = b
+        end
+        EnumerateFrames = function(f)
+            for i, x in ipairs(btns) do if x == f then return btns[i + 1] end end
+            return btns[1] -- the scan carries on from the last frame it saw: our squares come "after" it
+        end
+        local oldII = C_Item.GetItemInfoInstant
+        C_Item.GetItemInfoInstant = function(id) if id == 4242 then return id, "", "", "", 0, 12, 0 end return oldII(id) end
+        NA.BagQuestItems.Discover(); NA.BagQuestItems.Refresh()
+        local r = {}
+        for j = 1, 6 do local m = rawget(btns[j], "_mark"); r[j] = (m and m:IsShown()) and (m._tex or "x") or "-" end
+        out[#out+1] = "questiedb bag marks (want Tick,Cross,Tick,-,-,Question): " .. table.concat(r, ",")
+        local lines = {}
+        local tip = { GetItem = function() return "Kodo Skin Scroll", "|Hitem:4242|h[Kodo Skin Scroll]|h" end,
+                      AddLine = function(_, x) lines[#lines + 1] = x end }
+        GameTooltip._hook(tip)
+        out[#out+1] = "questiedb tooltip (want Keep it if... + Frostmaw - not taken yet): " .. table.concat(lines, " || ")
+        bagItems[6] = nil; EnumerateFrames = nil; C_Item.GetItemInfoInstant = oldII
+        C_QuestLog.GetLogIndexForQuestID, C_QuestLog.IsQuestFlaggedCompleted = oldIdx, oldDone
+        NA.db.useQuestieDB = false
+        out[#out+1] = "questiedb new errors=" .. (#NA.errors - e0)
+    end)()
+    ;(function() -- step by step (Data/QuestSteps.lua) and helper items on mobs (Mobs/MobHelperItems.lua)
+        local QS, MH, M = NA.QuestSteps, NA.MobHelperItems, NA.QuestMobMarker
+        local e0 = #NA.errors
+        NA.db.useQuestieDB = true
+        C_Map.GetAreaInfo = function(a) return mockAreas[a] end
+        local realCount = GetItemCount
+        GetItemCount = function(id) return id == 4343 and 1 or 0 end
+        local b = QS.Before(2)
+        local before = {}
+        for _, st in ipairs(b) do before[#before + 1] = (st.done and "+" or "-") .. st.text end
+        local w1 = QS.Where(2, { type = "item", text = "1/1 Prairie Wolf Heart" })
+        local w2 = QS.Where(2, { type = "monster", text = "Bristleback Quilboar slain: 3/8" })
+        local after = {}
+        for _, st in ipairs(QS.After(2)) do after[#after + 1] = st.text end
+        out[#out+1] = "steps before (want +Keep Kodo Skin Scroll... | -Get Fresh Carcass - dropped by Feral Mountain Lion (Hillsbrad Foothills)): " .. table.concat(before, " | ")
+        out[#out+1] = "steps where (want dropped by Prairie Wolf (Mulgore) / in Mulgore): " .. tostring(w1) .. " / " .. tostring(w2)
+        out[#out+1] = "steps after (want Use the Fresh Carcass... | Then hand it in to Melor Stonehoof (Thunder Bluff)): " .. table.concat(after, " | ")
+        local q2
+        for _, q in ipairs(NA.Tracker.allQuests or {}) do if q.title == "Mazzranache" then q2 = q end end
+        local hit = 0
+        for _, e in ipairs(q2 and NA.QuestInfo.Build(q2) or {}) do
+            if e.text and (e.text:find("Get Fresh Carcass", 1, true) or e.text:find("Melor Stonehoof", 1, true) or e.text:find("Prairie Wolf (Mulgore)", 1, true)) then hit = hit + 1 end
+        end
+        out[#out+1] = "steps in the quest box (want 2: carcass + hand-in; the wolf heart is already done): " .. hit
+        -- the lion: tooltip line, grey mark once you have the carcass
+        local LION = "Creature-0-1-2-3-2385-0001"
+        function UnitGUID() return LION end
+        function UnitName() return "Feral Mountain Lion" end
+        function UnitIsTapDenied() return false end
+        C_TooltipInfo = { GetUnit = function() return { lines = { { type = 17, leftText = "Mazzranache" } } } end }
+        NA.db.markQuestMobs = true; NA.db.mobAddsQuest = true
+        local tl0 = MH.TooltipLines(LION)
+        local realTime = GetTime
+        GetTime = function() return realTime() + 5000 end
+        M.UpdateUnit("nameplate1"); local nearMissing = tostring(M.IsQuestNear("Mazzranache"))
+        GetItemCount = function() return 1 end
+        local tl1 = MH.TooltipLines(LION)
+        GetTime = function() return realTime() + 6000 end
+        M.UpdateUnit("nameplate1"); local nearHeld = tostring(M.IsQuestNear("Mazzranache"))
+        GetTime = realTime
+        out[#out+1] = "helper items (want don't have / You have it / nearMissing=true nearHeld=false): "
+            .. tostring(tl0 and tl0[1].text:match("don't have")) .. " / " .. tostring(tl1 and tl1[1].text:match("You have it"))
+            .. " / nearMissing=" .. nearMissing .. " nearHeld=" .. nearHeld
+        NA.db.useQuestieDB = false
+        out[#out+1] = "steps off (want 0 0 nil): " .. #QS.Before(2) .. " " .. #QS.After(2) .. " " .. tostring(MH.ForNpc(2385))
+        GetItemCount = realCount
+        -- quests QuestieDB does not know (Mobs/MobTextItems.lua): the quest text names a quest item you hold
+        do
+            local MT = NA.MobTextItems
+            local title = "Mazzranache"
+            local realText = GetQuestLogQuestText
+            local realSpecial = GetQuestLogSpecialItemInfo
+            GetQuestLogSpecialItemInfo = function(i) return nil end
+            local realSlots = C_Container.GetContainerNumSlots
+            C_Container.GetContainerNumSlots = function(bag) return bag == 0 and #bagItems or 0 end
+            GetQuestLogQuestText = function(i) return "desc", "Feed Kyle the Old Letter and return." end
+            MT._Dirty()
+            local a = MT.AllHeld("nameplate1", { title }, { { title = title, open = 0 } })
+            local b2 = MT.AllHeld("nameplate1", { title }, { { title = title, open = 2 } })
+            GetQuestLogQuestText = function(i) return "desc", "Kill some boars." end
+            MT._Dirty()
+            local c = MT.AllHeld("nameplate1", { title }, { { title = title, open = 0 } })
+            local d = MT.AllHeld("nameplate1", {}, nil)
+            -- second check: the quest's "use" button item (mock: Magic Stone 5555, slot 1, on log index 2)
+            GetQuestLogSpecialItemInfo = function(i) return "|cff0070dd|Hitem:5555::::::::|h[Magic Stone]|h|r", "icon", 1, false end
+            MT._Dirty()
+            local e = MT.AllHeld("nameplate1", { title }, { { title = title, open = 0 } })
+            GetQuestLogSpecialItemInfo = function(i) return "|cff0070dd|Hitem:4444::::::::|h[Not Here]|h|r", "icon", 1, false end
+            MT._Dirty()
+            local f = MT.AllHeld("nameplate1", { title }, { { title = title, open = 0 } })
+            GetQuestLogSpecialItemInfo = realSpecial
+            GetQuestLogQuestText = realText
+            C_Container.GetContainerNumSlots = realSlots
+            MT._Dirty()
+            out[#out+1] = "text items (want true false false false / use button true false): " .. tostring(a) .. " " .. tostring(b2) .. " " .. tostring(c) .. " " .. tostring(d) .. " / " .. tostring(e) .. " " .. tostring(f)
+        end
+        local okH, errH = pcall(function() NA.QuestieDBHelp.Show(); NA.QuestieDBHelp.Hide(); NA.QuestieDBHelp.Show(); NA.QuestieDBHelp.Hide() end)
+        local enabled = false
+        C_AddOns = { EnableAddOn = function(n) if n == "QuestieDB" then enabled = true end end,
+                     GetAddOnEnableState = function(n) return (n == "QuestieDB" and enabled) and 2 or 0 end,
+                     GetAddOnInfo = function(n) return n, n, "", true, nil end }
+        out[#out+1] = "questiedb status/turn on (want loaded true): " .. NA.QuestieDB.Status() .. " " .. tostring(NA.QuestieDB.TurnOn())
+        C_AddOns = nil
+        out[#out+1] = "questiedb help window (want true): " .. tostring(okH) .. " " .. tostring(errH or "")
+        out[#out+1] = "steps new errors=" .. (#NA.errors - e0)
+    end)()
     NA.Tracker.Refresh()
     out[#out+1] = "counts line (want Active: 3   Shown: n): " .. tostring(NA.Tracker.section.counts and NA.Tracker.section.counts._text)
     out[#out+1] = "errors=" .. tostring(#NA.errors)

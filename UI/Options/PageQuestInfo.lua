@@ -13,7 +13,10 @@ NA.Options.AddPage("questinfo", "Quest info", function(parent)
     st:Add(W.PageHeader(parent, "Quest info", "What a quest asks of you, in a few words, and what it gives."), "header")
 
     local deps, hoverCheck, buttonCheck = {}, nil, nil
+    local dbCheck, stepsCheck
     local function refreshDeps()
+        if dbCheck then W.SetActive(dbCheck, NA.QuestieDB and NA.QuestieDB.Found()) end
+        if stepsCheck then W.SetActive(stepsCheck, NA.QuestieDB and NA.QuestieDB.On()) end
         local all = NA.QuestInfo.Enabled()
         if hoverCheck then W.SetActive(hoverCheck, all) end
         if buttonCheck then W.SetActive(buttonCheck, all) end
@@ -21,6 +24,48 @@ NA.Options.AddPage("questinfo", "Quest info", function(parent)
         for _, r in ipairs(deps) do W.SetActive(r, on) end
         if deps.opacity then W.SetActive(deps.opacity, on and NA.db.questInfoBackground ~= false) end
     end
+    -- Questie's database (the add-on QuestieDB, optional): the source of the extra quest information
+    -- used by the quest steps here, the bag marks and the helper items on mobs
+    local QDBL = NA.QuestieDB
+    st:Add(W.Section(parent, "QuestieDB"), "section")
+    dbCheck = st:Add(add(W.Checkbox(parent, "Use QuestieDB",
+        "Questie's quest database (a free add-on of its own). It knows every quest an item is for, which mobs drop it, and who you hand a quest in to. Used for the quest steps below, the bag marks (Bags page) and the helper items on mobs (Quest mobs page).",
+        function() return NA.db.useQuestieDB ~= false end,
+        function(v)
+            NA.db.useQuestieDB = v
+            refreshDeps(); Win.Refresh(); relist()
+            if NA.BagQuestItems then NA.BagQuestItems.Refresh() end
+            if NA.QuestMobMarker then NA.QuestMobMarker.RefreshAll() end
+        end)), "row")
+    stepsCheck = st:Add(add(W.Checkbox(parent, "Step by step",
+        "Items the quest needs but doesn't count (and which mobs drop them), where each objective is, special steps and who to hand it in to. In the summary and in the window.",
+        function() return NA.db.questSteps ~= false end,
+        function(v) NA.db.questSteps = v; Win.Refresh() end)), "sub")
+    local status = QDBL and QDBL.Status() or "missing"
+    if status == "loaded" then
+        st:Add(W.Note(parent, "|cff55dd55QuestieDB found.|r"), "note")
+    elseif status == "off" then
+        -- in the AddOns folder but turned off in the add-on list: turn it on, then reload
+        local note = st:Add(W.Note(parent, "|cffffd14dQuestieDB is installed but turned off|r in the add-on list. Turn it on to get these."), "note")
+        local onRow = st:Add(W.Row(parent, "Turn it on"), "row")
+        local btn
+        btn = onRow:SetControl(W.ControlButton(onRow, "Turn on QuestieDB", function()
+            if btn.reload then ReloadUI(); return end
+            if QDBL.TurnOn() then
+                note.text:SetText("|cff55dd55QuestieDB is turned on.|r It loads after a reload.")
+                btn.text:SetText("Reload now")
+                btn.reload = true
+            else
+                note.text:SetText("|cffff6655Could not turn it on.|r Turn it on in the add-on list (AddOns button at character select).")
+            end
+        end))
+    else
+        st:Add(W.Note(parent, "|cffff6655QuestieDB not found.|r Install the add-on \"QuestieDB\" to get these. It is on CurseForge."), "note")
+        local getRow = st:Add(W.Row(parent, "Get it"), "row")
+        getRow:SetControl(W.ControlButton(getRow, "How to get QuestieDB", function() NA.QuestieDBHelp.Show() end))
+    end
+
+    st:Add(W.Section(parent, "Quest info"), "section")
     st:Add(add(W.Checkbox(parent, "Enable quest info",
         "Ticked: the summary on mouse-over and the \"i\" button with the details window, as set below. Unticked: none of them, the list works as without this.",
         function() return NA.QuestInfo.Enabled() end,

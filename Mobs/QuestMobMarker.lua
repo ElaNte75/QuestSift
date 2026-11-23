@@ -286,11 +286,22 @@ function Marker.UpdateUnit(unit)
     if NA.db.markQuestMobs and not quiet() and UnitCanAttack("player", unit) and not UnitIsPlayer(unit) and not UnitIsDead(unit) then
         related, method, titles, raw, quests = isQuestMob(unit)
     end
-    local counts = related and not ignoredAsTapped(unit)
+    -- it only gives helper items you already hold (Mobs/MobHelperItems.lua, QuestieDB): the mark
+    -- stays, grey, and the mob no longer makes its quest "near"; for quests QuestieDB does not know,
+    -- the quest's own text naming a quest item you hold (Mobs/MobTextItems.lua)
+    local held = related and ((NA.MobHelperItems and NA.MobHelperItems.AllHeld(unit, titles, quests))
+        or (NA.MobTextItems and NA.MobTextItems.AllHeld(unit, titles, quests)))
+    local counts = related and not held and not ignoredAsTapped(unit)
     relatedUnits[unit] = (counts and #titles > 0) and { guid = UnitGUID(unit), titles = titles } or nil
     if related then
         if counts then noteNear(titles) end
         showMark(plate, unit, quests, titles)
+        if held then
+            local o = overlays[plate]
+            o.icon:SetDesaturated(true)
+            o.icon:SetVertexColor(0.6, 0.6, 0.6)
+            o.progress:Hide()
+        end
     else
         hideMark(plate)
     end

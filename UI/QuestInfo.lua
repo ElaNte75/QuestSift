@@ -1,6 +1,7 @@
 -- UI: what we say about a quest, in a few words: each objective as an action (kill / collect / use /
 -- do) with its count, the quest item to use, how far the quest is, whether a mob of it is near, and
--- when it is done where to go. Only what the game gives us (no database of places or mobs).
+-- when it is done where to go. With Questie's database also step by step (Data/QuestSteps.lua):
+-- helper items, where each objective is, special steps and who to hand it in to.
 -- Info.Build(quest) makes the list of lines once; two places show it:
 --   - the small box when the mouse is over a quest in our list (game tooltip, Info.Show) - option
 --     questInfoHover: ONLY what to do, in short (no story, no hand-in text) + "more: click i"
@@ -118,12 +119,19 @@ function Info.Build(quest, opts)
     if quest.isComplete then
         add("gap")
         add("head", "Done", GREEN)
-        add("line", ICONS.turnin .. "Go back and hand it in", GREEN, { wrap = true })
+        local who = NA.QuestSteps and NA.QuestSteps.HandIn(id) -- from QuestieDB (Data/QuestSteps.lua)
+        add("line", ICONS.turnin .. (who and ("Go back and hand it in to " .. who) or "Go back and hand it in"), GREEN, { wrap = true })
         local text = opts.window and completionText(logIndex)
         if text then add("line", text, WHITE, { wrap = true }) end
     else
         add("gap")
         add("head", "What to do", GOLD)
+        -- step by step from QuestieDB (Data/QuestSteps.lua): helper items first, where each objective
+        -- is, special steps and the hand-in after
+        local QS = NA.QuestSteps
+        for _, st in ipairs(QS and QS.Before(id) or {}) do
+            add("line", (st.done and ICONS.done or ICONS.item) .. st.text, st.done and GREEN or WHITE, { wrap = true })
+        end
         local ok, objs = pcall(C_QuestLog.GetQuestObjectives, id)
         local any = false
         if ok and type(objs) == "table" then
@@ -138,6 +146,8 @@ function Info.Build(quest, opts)
                         add("line", ICONS.done .. line, GREEN, { wrap = true })
                     else
                         add("line", ICONS[kind] .. line, WHITE, { wrap = true })
+                        local where = QS and QS.Where(id, o)
+                        if where then add("line", "      " .. where, GREY, { wrap = true }) end
                     end
                 end
             end
@@ -149,6 +159,9 @@ function Info.Build(quest, opts)
         if quest.item and quest.item.link then
             local pic = quest.item.icon and ("|T" .. quest.item.icon .. ":0:0:0:0|t ") or ""
             add("line", pic .. "Use " .. quest.item.link .. " (button next to the quest)", BLUE, { wrap = true })
+        end
+        for _, st in ipairs(QS and QS.After(id) or {}) do
+            add("line", (ICONS[st.kind] or ICONS.other) .. st.text, st.kind == "turnin" and GREY or WHITE, { wrap = true })
         end
         -- the game's own text, the story (window only)
         local notes = opts.window and questNotes(logIndex)

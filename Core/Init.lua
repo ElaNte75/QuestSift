@@ -58,7 +58,11 @@ local defaults = {
     bagMarkSide = "LEFT",    -- corner: LEFT / RIGHT (top), BOTTOMLEFT / BOTTOMRIGHT
     bagMarkSize = 20,        -- px (12..32)
     bagUsefulStyle = "Tick", bagUsefulColor = "Green",      -- items a quest needs (Items/BagQuestItems.lua STYLES / COLORS)
-    bagOrphanStyle = "Question", bagOrphanColor = "Orange", -- quest items no quest needs
+    bagMaybeStyle = "Question", bagMaybeColor = "Yellow",   -- its quest isn't in your log but you can still take it
+    bagOrphanStyle = "Cross", bagOrphanColor = "Red",       -- throw away: its quest is done / never yours
+    questSteps = true,       -- step by step in the quest box / window (Data/QuestSteps.lua, needs QuestieDB)
+    mobHelperItems = true,   -- helper items on mobs: tooltip line + grey mark (Mobs/MobHelperItems.lua)
+    useQuestieDB = true,     -- read the add-on QuestieDB when it is there (Data/QuestieDBLink.lua)
     mapMinimap = true,       -- minimap: the inside of the quest areas in the same colour (its edge stays the game's)
     dungeonOnlyInside = true, -- inside a dungeon: only its quests, whatever the filters (Data/DungeonFilter.lua)
     focusedFirst = true,    -- a quest you focus yourself is always in the list, on top (Quests/FocusFirst.lua)
@@ -153,6 +157,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         for k, v in pairs(defaults) do
             if QuestSiftDB[k] == nil then QuestSiftDB[k] = v end
         end
+        QuestSiftDB.learned = nil -- 2026-11-19: the "learning" of helper items was replaced by QuestieDB
         NA.db = QuestSiftDB
     elseif event == "PLAYER_LOGIN" then
         -- the optional debug add-on gets our shared table (it is not there for players)

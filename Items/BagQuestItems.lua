@@ -1,6 +1,9 @@
 -- Bags: marks quest items in your bags.
---   useful (default green tick)  = a quest you have now needs it (the tooltip says which one)
---   orphan (default orange "?")  = a quest item that no quest in your log mentions (likely left over from a dropped quest)
+--   useful (default green tick)  = keep: a quest you have now needs it (the tooltip says which one)
+--   maybe  (default yellow "?")  = keep if you'll do it: its quest isn't in your log but you can still take it
+--   orphan (default red cross)   = throw away: you finished its quest, or it can never be yours
+-- "maybe" and "orphan" only come from Questie's database (Data/QuestieDBLink.lua, add-on QuestieDB);
+-- without it only "useful" is shown (a guess must never tell you to throw away a quest item).
 -- Picture, colour and size are set on the Bags options page. The pictures are our own white shapes
 -- (Media/Marks/*.tga, made by _tools/make_marks.py) so any colour comes out clean.
 -- Items that START a quest get no mark (the game already shows its own "!"), only a tooltip line.
@@ -37,8 +40,9 @@ BQ.COLORS = {
     { key = "White", label = "White", rgb = { 1, 1, 1 } },
 }
 BQ.MIN_SIZE, BQ.MAX_SIZE = 12, 32
-local DEFAULT = { useful = { style = "Tick", color = "Green" }, orphan = { style = "Question", color = "Orange" } }
-local DB_KEY = { useful = "bagUseful", orphan = "bagOrphan" } -- + "Style" / "Color"
+local DEFAULT = { useful = { style = "Tick", color = "Green" }, maybe = { style = "Question", color = "Yellow" },
+                  orphan = { style = "Cross", color = "Red" } }
+local DB_KEY = { useful = "bagUseful", maybe = "bagMaybe", orphan = "bagOrphan" } -- + "Style" / "Color"
 
 local function find(list, key)
     for _, e in ipairs(list) do if e.key == key then return e end end
@@ -123,8 +127,9 @@ end
 -- status of the items seen in the bags (keeps "starts a quest", which only the bag slot can tell)
 local lastSeen = {}
 
--- returns kind ("useful" / "orphan" / "starter" / nil), list of quest titles
-local function classify(itemID, name, qinfo)
+-- returns kind ("useful" / "maybe" / "orphan" / "starter" / "reward" / nil), list of quest titles,
+-- and the database rows { questID, title, state } (nil without the database)
+local function classify(itemID, name, qinfo, force)
     if questsDirty then rebuildQuests() end
     -- a NEW list every time (adding to the stored lists made them grow on every refresh:
     -- the tooltip repeated the quest name dozens of times - user report 2026-11-16)
@@ -142,10 +147,21 @@ local function classify(itemID, name, qinfo)
         local t = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(qinfo.questID)
         if t then add({ t }) end
     end
-    if #titles > 0 then return "useful", titles end
-    if qinfo and qinfo.questID and not qinfo.isActive then return "starter" end
-    if (qinfo and qinfo.isQuestItem) or itemClass(itemID) == QUEST_CLASS then return "orphan" end
-    return nil
+    local starter = qinfo and qinfo.questID and not qinfo.isActive
+    -- Questie's database: every quest that uses the item and where you stand with it
+    local QDBL = NA.QuestieDB
+    local isQuest = (qinfo and qinfo.isQuestItem) or itemClass(itemID) == QUEST_CLASS or (QDBL and QDBL.IsQuestItem(itemID))
+    local verdict, rows
+    if QDBL and isQuest then verdict, rows = QDBL.Evaluate(itemID, force) end
+    if verdict == "needed" then
+        for _, r in ipairs(rows) do if r.state == "active" then add({ r.title }) end end
+    end
+    if #titles > 0 then return "useful", titles, rows end
+    if starter then return "starter", nil, rows end
+    if verdict == "maybe" then return "maybe", nil, rows end
+    if verdict == "junk" then return "orphan", nil, rows end
+    if verdict == "reward" then return "reward", nil, rows end
+    return nil, nil, rows
 end
 
 -- what a bag slot holds: itemID, name, quest info {isQuestItem, questID, isActive}, picture
@@ -217,7 +233,7 @@ end
 local function paint(btn, itemID, name, qinfo)
     local kind, titles = classify(itemID, name, qinfo)
     lastSeen[itemID] = kind and { kind = kind, titles = titles } or nil
-    if kind == "useful" or kind == "orphan" then
+    if kind == "useful" or kind == "maybe" or kind == "orphan" then
         showMark(btn, kind)
     else
         hideMark(btn)
@@ -363,9 +379,18 @@ function BQ.Queue()
 end
 
 -- ---------------------------------------------------------------- tooltip line
+local STATE_TEXT = { active = "in your log", repeatable = "repeatable", open = "not taken yet",
+                     done = "done", closed = "not for you" }
+local STATE_ICON = {
+    active = "|TInterface\\GossipFrame\\ActiveQuestIcon:0|t", repeatable = "|TInterface\\GossipFrame\\DailyQuestIcon:0|t",
+    open = "|TInterface\\GossipFrame\\AvailableQuestIcon:0|t", done = "|TInterface\\RaidFrame\\ReadyCheck-Ready:0|t",
+    closed = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:0|t",
+}
+local MAX_ROWS = 4
+
 local function tooltipLine(tt, itemID, name)
     if not BQ.IsOn() or not itemID then return end
-    local kind, titles = classify(itemID, name, nil)
+    local kind, titles, rows = classify(itemID, name, nil, true)
     -- the bag scan knows more (quest starters, items the game ties to a quest by its ID)
     local seen = lastSeen[itemID]
     if seen and (seen.kind == "starter" or (seen.kind == "useful" and kind ~= "useful")) then
@@ -377,10 +402,25 @@ local function tooltipLine(tt, itemID, name)
     if kind == "useful" and titles then
         local which = #titles > 1 and "the quests: " or "the quest: "
         tt:AddLine(prefix .. "This item is needed for " .. which .. "|cffffffff" .. table.concat(titles, ", ") .. "|r", 0.3, 1, 0.3, true)
+    elseif kind == "maybe" then
+        tt:AddLine(prefix .. "Keep it if you will do its quest: it is not in your log now, but you can still take it.", 1, 1, 0.3, true)
     elseif kind == "orphan" then
-        tt:AddLine(prefix .. "No quest in your log needs this item. It is probably left over from a quest you dropped.", 1, 0.6, 0.2, true)
+        local done = false
+        for _, r in ipairs(rows or {}) do if r.state == "done" then done = true end end
+        tt:AddLine(prefix .. (done and "You can throw it away: you have finished its quest."
+            or "You can throw it away: its quest can't be yours."), 1, 0.35, 0.35, true)
+    elseif kind == "reward" then
+        tt:AddLine(prefix .. "A quest reward: no quest needs it, but it may be useful on its own.", 0.5, 0.8, 1, true)
     elseif kind == "starter" then
         tt:AddLine(prefix .. "This item starts a quest you don't have yet.", 1, 0.82, 0, true)
+    end
+    -- the quests from Questie's database and where you stand with each
+    if kind and rows and #rows > 0 then
+        for i = 1, math.min(#rows, MAX_ROWS) do
+            local r = rows[i]
+            tt:AddLine("  " .. STATE_ICON[r.state] .. " " .. r.title .. " |cff9d9d9d- " .. STATE_TEXT[r.state] .. "|r", 0.85, 0.85, 0.85)
+        end
+        if #rows > MAX_ROWS then tt:AddLine("  and " .. (#rows - MAX_ROWS) .. " more", 0.6, 0.6, 0.6) end
     end
 end
 

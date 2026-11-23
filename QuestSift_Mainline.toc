@@ -4,6 +4,7 @@
 ## Version: 0.1.1
 ## Author: Gchris
 ## SavedVariables: QuestSiftDB
+## OptionalDeps: QuestieDB
 ## AddonCompartmentFunc: QuestSift_OnCompartmentClick
 ## IconTexture: Interface\AddOns\QuestSift\Media\icon.tga
 
@@ -19,6 +20,8 @@ Data/DungeonFilter.lua
 Data/DistanceSort.lua
 Data/XPFilter.lua
 Data/QuestRewards.lua
+Data/QuestieDBLink.lua
+Data/QuestSteps.lua
 UI/Theme.lua
 UI/Header.lua
 UI/ListLayout.lua
@@ -49,6 +52,8 @@ Quests/CompleteSound.lua
 Mobs/MobLook.lua
 Mobs/QuestMobMarker.lua
 Mobs/ObjectProgress.lua
+Mobs/MobHelperItems.lua
+Mobs/MobTextItems.lua
 Items/BagQuestItems.lua
 Compat/Nameplates.lua
 UI/Options/Widgets.lua
@@ -58,6 +63,7 @@ UI/Options/Window.lua
 UI/Options/PageInterface.lua
 UI/Options/PageQuests.lua
 UI/Options/PageArrow.lua
+UI/Options/QuestieDBHelp.lua
 UI/Options/PageQuestInfo.lua
 UI/Options/PageMap.lua
 UI/Options/PageBags.lua

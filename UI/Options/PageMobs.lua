@@ -22,6 +22,11 @@ NA.Options.AddPage("mobs", "Quest mobs", function(parent)
         function() return NA.db.markQuestMobs end,
         function(v) NA.db.markQuestMobs = v; applyChange() end)), "row")
 
+    st:Add(add(W.Checkbox(parent, "Helper items from QuestieDB",
+        "Some quests need an item that they don't count (e.g. a carcass to lure a beast). With QuestieDB (Quest info page) the mob's tooltip says which item it drops and whether you have it, and its mark turns grey once you do.",
+        function() return NA.db.mobHelperItems ~= false end,
+        function(v) NA.db.mobHelperItems = v; applyChange() end)), "sub")
+
     st:Add(add(W.Checkbox(parent, "Show enemy nameplates",
         "The health bars above enemies (the V key). Turn it off to hide them: with the mark on you still see the name and mark of quest mobs.",
         function() return NA.db.showNameplates and true or false end,
@@ -77,6 +82,9 @@ NA.Options.AddPage("mobs", "Quest mobs", function(parent)
         "Shows how far the quest is with this kind of mob, e.g. 3/10 slain or 3/10 claws collected.",
         function() return ML.ProgressOn() end,
         function(v) NA.db.mobProgress = v; applyChange() end)), "row")
+
+    -- quest objects in the world
+    st:Add(W.Section(parent, "Quest objects"), "section")
     st:Add(add(W.Checkbox(parent, "Show progress on quest objects",
         "Quest objects in the world (boulders, crates, plants) can't carry a mark, but while the mouse is over one, its progress (e.g. 7/8) shows next to the pointer.",
         function() return NA.ObjectProgress.IsOn() end,
