@@ -184,12 +184,20 @@ function Block:SetData(q, width)
     local dashW = DASH_WIDTH * fsz / 12
     self.title:SetFont(FONT, fsz, "")
     local label = q.level and string.format("[%d] %s", q.level, q.title) or q.title
-    if NA.ClassQuests and NA.ClassQuests.IsClassQuest(q) then
-        label = label .. " |c" .. NA.ClassQuests.ClassColorHex() .. "(Class quest)|r" -- Quests/ClassQuests.lua
+    local isClass = NA.ClassQuests and NA.ClassQuests.IsClassQuest(q) and NA.ClassQuestCard and true or false
+    if isClass then
+        -- a class quest gets a card around it instead of a tag (UI/ClassQuestCard.lua)
+        self.title:SetText(label)
     elseif NA.QuestColor and NA.QuestColor.IsLowLevel(q) then
-        label = label .. " |cff9d9d9d(Low level)|r" -- grey: almost no experience
+        -- grey: almost no experience. The tag goes whole to the next line when it does not fit
+        self.title:SetText(label)
+        local baseH = self.title:GetStringHeight()
+        local tag = "|cff9d9d9d(Low level)|r"
+        self.title:SetText(label .. " " .. tag)
+        if self.title:GetStringHeight() > baseH + 1 then self.title:SetText(label .. "\n" .. tag) end
+    else
+        self.title:SetText(label)
     end
-    self.title:SetText(label)
     -- colour by difficulty (UI/QuestColor.lua); ready to turn in / option off = gold
     self.titleColor = NA.QuestColor and NA.QuestColor.For(q) or { 1, 0.82, 0 }
     self.title:SetTextColor(unpack(self.titleColor))
@@ -262,4 +270,10 @@ function Block:SetData(q, width)
     if item then height = math.max(height, NA.QuestItemButton.SIZE) end
     self.height = height
     self.frame:SetHeight(height)
+    -- class quest card: room above (header) and below, used by UI/QuestSection.lua
+    if NA.ClassQuestCard then
+        self.topPad, self.bottomPad = NA.ClassQuestCard.Apply(self, isClass, height, fsz)
+    else
+        self.topPad, self.bottomPad = 0, 0
+    end
 end

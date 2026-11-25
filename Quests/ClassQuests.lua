@@ -2,7 +2,8 @@
 --   * tracked by themselves once, when they come into the quest log (if you untrack one
 --     afterwards, it is left alone)
 --   * always in the list, whatever the filters say, and on top - above your focus too
---   * marked "(Class quest)" in your class colour next to the title (UI/QuestBlock.lua)
+--   * marked with your class emblem in front of the title (UI/QuestBlock.lua), and "Class quest"
+--     in your class colour in the mouse-over box (UI/QuestInfo.lua)
 -- They get no arrow by themselves: the automatic focus works as before.
 local ADDON, NA = ...
 
@@ -26,6 +27,23 @@ function CQ.ClassColorHex()
         end
     end
     return "ffffd100"
+end
+
+-- { r, g, b } of your class colour (gold if the game doesn't say)
+function CQ.ClassColor()
+    local hex = CQ.ClassColorHex()
+    return { tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255, tonumber(hex:sub(7, 8), 16) / 255 }
+end
+
+-- your class emblem as an inline picture for a text line ("" if the game doesn't say)
+function CQ.IconMarkup(size)
+    if type(UnitClass) ~= "function" or type(CLASS_ICON_TCOORDS) ~= "table" then return "" end
+    local ok, _, file = pcall(UnitClass, "player")
+    local c = ok and file and CLASS_ICON_TCOORDS[file]
+    if not c then return "" end
+    size = math.floor((size or 12) + 0.5)
+    return string.format("|TInterface\\TargetingFrame\\UI-Classes-Circles:%d:%d:0:-1:256:256:%d:%d:%d:%d|t",
+        size, size, c[1] * 256, c[2] * 256, c[3] * 256, c[4] * 256)
 end
 
 function CQ.IsClassQuest(q)

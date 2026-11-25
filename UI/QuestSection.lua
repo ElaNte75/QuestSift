@@ -101,10 +101,11 @@ function Section:Refresh(quests, emptyText, width, counts)
                 self.blocks[i] = block
             end
             block:SetData(q, blockW)
+            y = y - (block.topPad or 0) -- class quest card header (UI/ClassQuestCard.lua)
             block.frame:ClearAllPoints()
             block.frame:SetPoint("TOPLEFT", self.frame, "TOPLEFT", BLOCK_X, y)
             block.frame:Show()
-            y = y - block.height - BLOCK_GAP
+            y = y - block.height - (block.bottomPad or 0) - BLOCK_GAP
             used = i
         end
     end

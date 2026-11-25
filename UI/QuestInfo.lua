@@ -96,6 +96,10 @@ function Info.Build(quest, opts)
     if quest.zone then right[#right + 1] = quest.zone end
     if not opts.window then
         add("title", quest.title, GOLD, { right = table.concat(right, " - ") })
+        -- the list shows only the class emblem; here it is said in words (the window has it in its title)
+        if NA.ClassQuests and NA.ClassQuests.IsClassQuest(quest) then
+            add("sub", "Class quest", NA.ClassQuests.ClassColor())
+        end
     end
 
     -- how far, and is something of it right here

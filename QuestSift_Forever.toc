@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: QuestSift
 ## Notes: Smarter quest list: filters, nearest quest first, quest mob marks, sounds.
-## Version: 0.1.1
+## Version: 0.1.2
 ## Author: Gchris
 ## SavedVariables: QuestSiftDB
 ## OptionalDeps: QuestieDB
@@ -29,6 +29,7 @@ UI/OptionsButton.lua
 UI/QuestItemButton.lua
 UI/QuestColor.lua
 UI/QuestBlock.lua
+UI/ClassQuestCard.lua
 UI/QuestSection.lua
 Actions/Clicks.lua
 UI/QuestInfo.lua
