@@ -307,7 +307,7 @@ end
 
 local known = setmetatable({}, { __mode = "k" }) -- buttons that could be item squares
 local STEP = 15000   -- frames looked at per pass (the game can have tens of thousands)
-local cursor, scanned = nil, 0
+local cursor = nil
 
 -- a button with a picture and a bag + slot number (visible or not: bags open and close)
 local function isCandidate(f)
@@ -333,36 +333,23 @@ function BQ.Discover()
         cursor = f
         f = EnumerateFrames(f)
     end
-    scanned = scanned + n
 end
 
-local lastSummary
 function BQ.Refresh()
     BQ.Discover()
     local on = BQ.IsOn()
-    local nKnown, items = 0, {}
     for btn in pairs(known) do
-        nKnown = nKnown + 1
         local ok, vis = pcall(btn.IsVisible, btn)
         if on and ok and vis then
             local ok2, itemID, name, qinfo = pcall(squareItem, btn)
             if ok2 and itemID and not (InCombatLockdown() and not marks[btn] and btn.IsProtected and btn:IsProtected()) then
                 paint(btn, itemID, name, qinfo)
-                local seen = lastSeen[itemID]
-                items[#items + 1] = tostring(name) .. "=" .. (seen and seen.kind or "-")
             else
                 hideMark(btn)
             end
         else
             hideMark(btn)
         end
-    end
-    local summary = "frames looked at=" .. scanned .. " candidates=" .. nKnown .. " | " .. table.concat(items, ", ")
-    if #items > 0 and summary:gsub("frames looked at=%d+ ", "") ~= lastSummary then
-        lastSummary = summary:gsub("frames looked at=%d+ ", "")
-        NA.Debug("bag marks", summary)
-    elseif not lastSummary then
-        lastSummary = ""; NA.Debug("bag marks", summary)
     end
 end
 
@@ -469,8 +456,6 @@ NA.OnInit(function()
         if BQ.IsOn() then NA.SafeCall(BQ.Refresh) end
     end)
     hookTooltip()
-    NA.Debug("bag marks", "api: C_Container.GetContainerItemInfo=" .. tostring(C_Container and C_Container.GetContainerItemInfo ~= nil),
-        "GetContainerItemInfo=" .. tostring(GetContainerItemInfo ~= nil), "EnumerateFrames=" .. tostring(EnumerateFrames ~= nil))
 end)
 
 -- for the options page: turn on/off and repaint at once
