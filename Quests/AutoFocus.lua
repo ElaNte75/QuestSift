@@ -142,6 +142,16 @@ local function update(visible)
     end
     lastSeen = cur
 
+    -- a timed / escort quest that just started takes the focus, once (Quests/UrgentFocus.lua);
+    -- kept like a focus you chose, until it is done or you move the focus yourself
+    local urgentID = NA.UrgentFocus and NA.UrgentFocus.Pick(visible)
+    if urgentID then
+        if cur ~= urgentID then setFocus(urgentID) end
+        lastSet, lastSeen = urgentID, urgentID
+        manualID, manualDone, clearedNear = urgentID, false, nil
+        return
+    end
+
     if NA.Quiet and NA.Quiet.Mobs() then return end -- flying / major city: nothing changes
 
     local ctx = NA.MapInfo.Get()

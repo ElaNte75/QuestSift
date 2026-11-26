@@ -96,10 +96,17 @@ function Info.Build(quest, opts)
     if quest.zone then right[#right + 1] = quest.zone end
     if not opts.window then
         add("title", quest.title, GOLD, { right = table.concat(right, " - ") })
-        -- the list shows only the class emblem; here it is said in words (the window has it in its title)
+        -- the list shows these in a card (UI/QuestCard.lua); here they are said in words
         if NA.ClassQuests and NA.ClassQuests.IsClassQuest(quest) then
             add("sub", "Class quest", NA.ClassQuests.ClassColor())
         end
+        -- timed / escort / failed, as the card in the list says (UI/QuestCard.lua)
+        if quest.isFailed then
+            add("sub", "Failed - abandon it and take it again", { 1, 0.25, 0.2 })
+        elseif quest.timeLeft and NA.QuestState then
+            add("sub", "Timed quest - " .. NA.QuestState.FormatTime(quest.timeLeft) .. " left", ORANGE)
+        end
+        if quest.isEscort then add("sub", "Escort quest", { 0.3, 0.85, 0.45 }) end
     end
 
     -- how far, and is something of it right here
@@ -136,7 +143,7 @@ function Info.Build(quest, opts)
         for _, st in ipairs(QS and QS.Before(id) or {}) do
             add("line", (st.done and ICONS.done or ICONS.item) .. st.text, st.done and GREEN or WHITE, { wrap = true })
         end
-        local ok, objs = pcall(C_QuestLog.GetQuestObjectives, id)
+        local ok, objs = pcall(NA.QuestState.Objectives, id) -- as the quest log says (Data/QuestState.lua)
         local any = false
         if ok and type(objs) == "table" then
             for _, o in ipairs(objs) do

@@ -101,7 +101,7 @@ function Section:Refresh(quests, emptyText, width, counts)
                 self.blocks[i] = block
             end
             block:SetData(q, blockW)
-            y = y - (block.topPad or 0) -- class quest card header (UI/ClassQuestCard.lua)
+            y = y - (block.topPad or 0) -- special quest card header (UI/QuestCard.lua)
             block.frame:ClearAllPoints()
             block.frame:SetPoint("TOPLEFT", self.frame, "TOPLEFT", BLOCK_X, y)
             block.frame:Show()

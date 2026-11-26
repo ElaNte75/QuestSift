@@ -2,7 +2,7 @@
 --   * tracked by themselves once, when they come into the quest log (if you untrack one
 --     afterwards, it is left alone)
 --   * always in the list, whatever the filters say, and on top - above your focus too
---   * marked with your class emblem in front of the title (UI/QuestBlock.lua), and "Class quest"
+--   * shown in a card in your class colour with a "CLASS QUEST" header (UI/QuestCard.lua), and "Class quest"
 --     in your class colour in the mouse-over box (UI/QuestInfo.lua)
 -- They get no arrow by themselves: the automatic focus works as before.
 local ADDON, NA = ...

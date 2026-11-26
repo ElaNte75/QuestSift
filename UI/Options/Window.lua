@@ -209,7 +209,14 @@ end
 -- /questsift or /qs opens the window (quiet: prints nothing)
 SLASH_QUESTSIFT1 = "/questsift"
 SLASH_QUESTSIFT2 = "/qs"
-SlashCmdList["QUESTSIFT"] = function() Opt.Toggle() end
+SlashCmdList["QUESTSIFT"] = function(msg)
+    -- "/qs demo": shows / hides made-up special quests to see their cards (UI/Demo.lua)
+    if type(msg) == "string" and msg:lower():match("^%s*demo%s*$") and NA.Demo then
+        NA.Demo.Toggle()
+        return
+    end
+    Opt.Toggle()
+end
 
 -- AddOn list button (top-right of the game's minimap area) entry points; see the .toc
 function QuestSift_OnCompartmentClick() Opt.Toggle() end

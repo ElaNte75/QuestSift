@@ -12,6 +12,7 @@ Core/Init.lua
 Core/Filters.lua
 Sounds/SoundList.lua
 Core/Sound.lua
+Data/QuestState.lua
 Data/QuestSource.lua
 Data/MapInfo.lua
 Data/ZoneFilter.lua
@@ -29,16 +30,18 @@ UI/OptionsButton.lua
 UI/QuestItemButton.lua
 UI/QuestColor.lua
 UI/QuestBlock.lua
-UI/ClassQuestCard.lua
+UI/QuestCard.lua
 UI/QuestSection.lua
 Actions/Clicks.lua
 UI/QuestInfo.lua
 UI/QuestInfoWindow.lua
+Quests/UrgentFocus.lua
 Quests/AutoFocus.lua
 Quests/Quiet.lua
 Quests/FocusFirst.lua
 Quests/ClassQuests.lua
 Quests/TurnInMode.lua
+UI/Demo.lua
 UI/Tracker.lua
 UI/Arrow.lua
 UI/ArrowCombat.lua
@@ -50,6 +53,7 @@ UI/MinimapButton.lua
 UI/HeaderToggles.lua
 Compat/HideBlizzard.lua
 Quests/CompleteSound.lua
+Quests/FailSound.lua
 Mobs/MobLook.lua
 Mobs/QuestMobMarker.lua
 Mobs/ObjectProgress.lua

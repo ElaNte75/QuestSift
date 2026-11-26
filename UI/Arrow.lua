@@ -113,7 +113,7 @@ function A.Activity(questID, why)
 end
 
 local function progressOf(questID)
-    local ok, objs = pcall(C_QuestLog.GetQuestObjectives, questID)
+    local ok, objs = pcall(NA.QuestState.Objectives, questID) -- as the quest log says (Data/QuestState.lua)
     if not ok or type(objs) ~= "table" then return nil end
     local n = 0
     for _, o in ipairs(objs) do

@@ -42,7 +42,10 @@ local function trackedIDs()
     return withFocused(ids, seen)
 end
 
-local function objectiveLines(questID)
+local function objectiveLines(questID, logIndex)
+    -- the quest log's own way first (Data/QuestState.lua), the newer way only if that gives nothing
+    local fromLog = NA.QuestState and NA.QuestState.Lines(logIndex)
+    if fromLog then return fromLog end
     local lines = {}
     local ok, objs = pcall(C_QuestLog.GetQuestObjectives, questID)
     if ok and type(objs) == "table" then
@@ -111,15 +114,30 @@ local function build(questID, logIndex, info, zone)
         item = specialItem(logIndex, complete),
         lines = {},
     }
+    local QS = NA.QuestState
+    q.isFailed = QS and QS.IsFailed(questID, logIndex) or false
+    -- the clock ran out = failed, as the game does (also if the game is slow to say so)
+    local left = QS and QS.TimeLeft(questID, logIndex)
+    q.isTimed = left ~= nil -- stays true after it failed: the card says "TIMED - FAILED"
+    if not q.isFailed and not complete and left and left <= 0 then q.isFailed = true end
+    if q.isFailed then q.isComplete = false; complete = false end
     if complete then
         local text = completionText(logIndex)
         q.lines[1] = { text = text or READY_TEXT, finished = false, plain = true, dim = (text == nil) }
     else
-        q.lines = objectiveLines(questID)
+        q.lines = objectiveLines(questID, logIndex)
         if #q.lines == 0 then
             local desc = objectiveDescription(logIndex)
             if desc then q.lines[1] = { text = desc, finished = false, plain = true } end
         end
+    end
+    -- what the game's own tracker shows too: failed, time left, escort (UI/QuestCard.lua draws them)
+    if q.isFailed then
+        table.insert(q.lines, 1, { text = "Failed - abandon it and take it again", plain = true, failed = true })
+    end
+    if QS then
+        q.timeLeft = not q.isFailed and left or nil
+        q.isEscort = QS.IsEscort(questID, title, q.lines)
     end
     return q
 end

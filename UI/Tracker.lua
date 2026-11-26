@@ -81,6 +81,12 @@ function Tracker.Refresh()
     -- class quests: always shown, above everything (Quests/ClassQuests.lua)
     local okCQ, withClass = NA.SafeCall(NA.ClassQuests.Apply, visible, pool)
     if okCQ and withClass then visible = withClass end
+    -- "/qs demo": made-up special quests on top, to see the cards (UI/Demo.lua)
+    if NA.Demo and NA.Demo.IsOn() then visible = NA.Demo.Apply(visible) end
+    -- a quest that just failed: the game's "quest failed" sound (Quests/FailSound.lua)
+    if NA.FailSound then
+        NA.SafeCall(NA.FailSound.Check, (NA.Demo and NA.Demo.IsOn()) and NA.Demo.Apply(all) or all)
+    end
     Tracker.questCount = #visible
     -- after a flight / leaving a city the list opens once it has something to show (Quests/Quiet.lua)
     if NA.Quiet then NA.Quiet.AfterQuiet(#visible) end

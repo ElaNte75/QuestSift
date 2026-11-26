@@ -101,7 +101,9 @@ function Block.New(parent)
     infoIcon:SetPoint("BOTTOMRIGHT", 3, -3)
     infoIcon:SetTexture("Interface\\common\\help-i")
     self.info, self.infoIcon, self.infoGlow = info, infoIcon, infoGlow
+    local function demo() return NA.Demo and NA.Demo.IsDemo(self.questID) end -- made-up quest (UI/Demo.lua)
     info:SetScript("OnClick", function()
+        if demo() then return end
         if NA.QuestInfoWindow then NA.QuestInfoWindow.Toggle(self.quest) end
     end)
     info:SetScript("OnEnter", function()
@@ -117,20 +119,30 @@ function Block.New(parent)
     end)
 
     local function onClick(_, button)
+        if demo() then return end
         if NA.Actions then NA.Actions.OnClick(self.questID, button) end
     end
     local function onEnter()
         title:SetTextColor(1, 1, 1)
+        if demo() then
+            GameTooltip:SetOwner(titleBtn, "ANCHOR_LEFT")
+            GameTooltip:AddLine("Demo quest", 1, 0.82, 0)
+            GameTooltip:AddLine("Not a real quest. Type /qs demo again to hide the demo.", 1, 1, 1, true)
+            GameTooltip:Show()
+            return
+        end
         if NA.Actions then NA.Actions.ShowTooltip(titleBtn, self.quest) end
     end
     local function onLeave()
         title:SetTextColor(unpack(self.titleColor or { 1, 0.82, 0 }))
+        if demo() then GameTooltip:Hide(); return end
         if NA.Actions then NA.Actions.HideTooltip() end
     end
     titleBtn:SetScript("OnClick", onClick)
     titleBtn:SetScript("OnEnter", onEnter)
     titleBtn:SetScript("OnLeave", onLeave)
     poi:SetScript("OnClick", function()
+        if demo() then return end
         if NA.Actions then NA.Actions.ToggleFocus(self.questID) end
     end)
     poi:SetScript("OnEnter", onEnter)
@@ -184,9 +196,9 @@ function Block:SetData(q, width)
     local dashW = DASH_WIDTH * fsz / 12
     self.title:SetFont(FONT, fsz, "")
     local label = q.level and string.format("[%d] %s", q.level, q.title) or q.title
-    local isClass = NA.ClassQuests and NA.ClassQuests.IsClassQuest(q) and NA.ClassQuestCard and true or false
+    local isClass = NA.ClassQuests and NA.ClassQuests.IsClassQuest(q) and NA.QuestCard and true or false
     if isClass then
-        -- a class quest gets a card around it instead of a tag (UI/ClassQuestCard.lua)
+        -- a class quest gets a card around it instead of a tag (UI/QuestCard.lua)
         self.title:SetText(label)
     elseif NA.QuestColor and NA.QuestColor.IsLowLevel(q) then
         -- grey: almost no experience. The tag goes whole to the next line when it does not fit
@@ -251,7 +263,7 @@ function Block:SetData(q, width)
             line.check:Hide()
             text:SetPoint("TOPLEFT", line, "TOPLEFT", 0, 0)
             text:SetWidth(availW)
-            if o.dim then text:SetTextColor(0.6, 0.6, 0.6) else text:SetTextColor(0.8, 0.8, 0.8) end
+            if o.failed then text:SetTextColor(1, 0.25, 0.2) elseif o.dim then text:SetTextColor(0.6, 0.6, 0.6) else text:SetTextColor(0.8, 0.8, 0.8) end
         else
             text:SetPoint("TOPLEFT", line, "TOPLEFT", dashW, 0)
             text:SetWidth(availW - dashW)
@@ -270,9 +282,9 @@ function Block:SetData(q, width)
     if item then height = math.max(height, NA.QuestItemButton.SIZE) end
     self.height = height
     self.frame:SetHeight(height)
-    -- class quest card: room above (header) and below, used by UI/QuestSection.lua
-    if NA.ClassQuestCard then
-        self.topPad, self.bottomPad = NA.ClassQuestCard.Apply(self, isClass, height, fsz)
+    -- special quest card (class, timed, escort, failed): room above (header) and below, used by UI/QuestSection.lua
+    if NA.QuestCard then
+        self.topPad, self.bottomPad = NA.QuestCard.Apply(self, q, height, fsz)
     else
         self.topPad, self.bottomPad = 0, 0
     end
