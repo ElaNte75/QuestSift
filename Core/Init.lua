@@ -98,10 +98,6 @@ local defaults = {
     -- showNameplates: not listed on purpose - on first run it is read from the game's own setting
 }
 
--- Debug log. Does nothing on its own: the separate QuestSift_Debug add-on (game folder only, never
--- published) replaces it when it is installed. Use: NA.Debug("topic", ...)
-function NA.Debug() end
-
 -- Record an error without printing anything to chat.
 function NA.LogError(msg)
     local list = NA.errors
@@ -160,8 +156,6 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         QuestSiftDB.learned = nil -- 2026-11-19: the "learning" of helper items was replaced by QuestieDB
         NA.db = QuestSiftDB
     elseif event == "PLAYER_LOGIN" then
-        -- the optional debug add-on gets our shared table (it is not there for players)
-        if type(QuestSiftDebug_Attach) == "function" then NA.SafeCall(QuestSiftDebug_Attach, NA) end
         for _, fn in ipairs(initCallbacks) do
             local ok, err = NA.SafeCall(fn)
             if not ok then NA.LogError(err) end
