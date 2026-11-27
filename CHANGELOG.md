@@ -7,6 +7,7 @@
 - Timed and escort quests take the focus by themselves when they start
 - Quest progress now matches the game's quest log exactly (it could lag behind before)
 - "/qs demo" shows sample special quests, to see how the cards look
+- A quest mob loses its mark once what the quest wants from it is done, also when its tooltip shows no count (e.g. Theramore Marine after 10/10 Theramore Medal)
 
 ## 0.1.2 (2026-11-23)
 

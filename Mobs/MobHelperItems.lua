@@ -95,6 +95,37 @@ local function isObjectiveMob(questID, npcID)
     return false
 end
 
+-- What this mob is for in this quest, by QuestieDB: the names to look for in the quest's objective
+-- lines - the mob's own name (an objective to kill it) and the items it drops that the quest counts
+-- (e.g. Theramore Marine -> "Theramore Medal"). Lower case; nil when QuestieDB knows nothing.
+-- Mobs/QuestMobMarker.lua: when the tooltip shows no "3/10", these lines say if the mob is still needed.
+function MH.ObjectiveNames(questID, npcID)
+    if not (MH.On() and questID and npcID) then return nil end
+    local DB = NA.QuestieDB
+    local o = DB.Quest(questID, "objectives")
+    if type(o) ~= "table" then return nil end
+    local out = {}
+    for _, c in ipairs(type(o[1]) == "table" and o[1] or {}) do
+        if type(c) == "table" and c[1] == npcID then
+            local n = c[2] or DB.Npc(npcID, "name")
+            if type(n) == "string" and n ~= "" then out[#out + 1] = n:lower() end
+        end
+    end
+    for _, it in ipairs(type(o[3]) == "table" and o[3] or {}) do
+        if type(it) == "table" and type(it[1]) == "number" then
+            for _, npc in ipairs(DB.Item(it[1], "npcDrops") or {}) do
+                if npc == npcID then
+                    local n = DB.Item(it[1], "name")
+                    if type(n) == "string" and n ~= "" then out[#out + 1] = n:lower() end
+                    break
+                end
+            end
+        end
+    end
+    if #out == 0 then return nil end
+    return out
+end
+
 -- The mark's quests (tooltip titles; or, when the game marks the mob without naming a quest, the
 -- quests it gives a helper item for) all want from it only helper items you already hold.
 -- quests = the tooltip's { title, open } list (Mobs/QuestMobMarker.lua), may be nil

@@ -141,17 +141,30 @@ local function trackedQuest(title)
 end
 
 -- Does this quest still need this kind of mob? (never "no" when unsure)
-local function stillNeeded(t, unitName)
+-- The tooltip of a living mob may name the quest without any "3/10" (user report 2026-11-27: a
+-- Theramore Marine kept its mark with "10/10 Theramore Medal" done). Then the quest's own lines
+-- decide: the lines naming the mob, or - by QuestieDB - the items it drops for the quest
+-- (Mobs/MobHelperItems.lua). All of those lines finished = not needed.
+local function stillNeeded(t, unitName, npcID)
     if t.fractions > 0 then return t.open > 0 end -- tooltip shows progress: trust it
     local q = trackedQuest(t.title)
     if q then
         if q.isComplete then return false end
-        local name = unitName and unitName:lower()
+        local names = {}
+        if unitName then names[1] = unitName:lower() end
+        local MH = NA.MobHelperItems
+        for _, n in ipairs(MH and MH.ObjectiveNames and MH.ObjectiveNames(q.questID, npcID) or {}) do
+            names[#names + 1] = n
+        end
         local matched, open = 0, 0
         for _, line in ipairs(q.lines) do
-            if name and line.text:lower():find(name, 1, true) then
-                matched = matched + 1
-                if not line.finished then open = open + 1 end
+            local text = line.text:lower()
+            for _, n in ipairs(names) do
+                if text:find(n, 1, true) then
+                    matched = matched + 1
+                    if not line.finished then open = open + 1 end
+                    break
+                end
             end
         end
         if matched > 0 then return open > 0 end
@@ -165,9 +178,12 @@ local function isQuestMob(unit)
     local quests, raw = readTooltip(unit)
     if #quests > 0 then
         local name = UnitName(unit)
+        local MH = NA.MobHelperItems
+        local okG, guid = pcall(UnitGUID, unit)
+        local npcID = okG and MH and MH.NpcID and MH.NpcID(guid) or nil
         local titles, partyOnly = {}, {}
         for _, t in ipairs(quests) do
-            if stillNeeded(t, name) then
+            if stillNeeded(t, name, npcID) then
                 titles[#titles + 1] = t.title
             elseif t.party then
                 partyOnly[#partyOnly + 1] = { title = t.title, members = t.party }
