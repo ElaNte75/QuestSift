@@ -76,7 +76,19 @@ local function refreshAll()
     if NA.Tracker then NA.Tracker.RequestRefresh() end
 end
 
+-- "you arrived": you land, come into a city or come back to life. With a special quest (a card)
+-- the list then opens once (UI/CardOpen.lua, user decision 2026-11-28); login / reload counts too.
+local wasFlying, wasDead, wasInCity
+
+local function arrivals()
+    local flying, dead, inCity = Q.IsFlying(), Q.IsDead(), cityQuiet()
+    local arrived = (wasFlying and not flying) or (wasDead and not dead) or (inCity and wasInCity == false)
+    wasFlying, wasDead, wasInCity = flying, dead, inCity
+    if arrived and NA.CardOpen then NA.CardOpen.Arrived() end
+end
+
 function Q.Check()
+    arrivals()
     local city = cityQuiet() or flyingQuiet() or Q.IsDead()
     if city ~= wasCity then
         if city then
