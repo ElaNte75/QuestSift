@@ -12,6 +12,7 @@
 - The use button next to a quest shows only while you hold the item
 - A new class quest is always tracked: if the game doesn't take the tracking the first time, it is tried again (before, such a quest could stay out of the list)
 - The folded list (in a city, on a flight, while dead) opens by itself when a quest gets a new card - a class quest you just took, a timed or escort quest that starts, a quest that failed
+- No extra strip of background under the list when the last quest has a card
 
 ## 0.1.2 (2026-11-23)
 

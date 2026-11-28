@@ -105,7 +105,10 @@ function Section:Refresh(quests, emptyText, width, counts)
             block.frame:ClearAllPoints()
             block.frame:SetPoint("TOPLEFT", self.frame, "TOPLEFT", BLOCK_X, y)
             block.frame:Show()
-            y = y - block.height - (block.bottomPad or 0) - BLOCK_GAP
+            y = y - block.height - (block.bottomPad or 0)
+            -- no gap under the last quest when it has a card: the list ends just past the card's
+            -- border (user report 2026-11-28: a grey strip showed under the card)
+            if not (i == #quests and (block.bottomPad or 0) > 0) then y = y - BLOCK_GAP end
             used = i
         end
     end
