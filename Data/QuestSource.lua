@@ -81,6 +81,13 @@ local function specialItem(logIndex, complete)
     if not ok or not link then return nil end
     if complete and not showWhenComplete then return nil end
     local itemID = tonumber(tostring(link):match("item:(%d+)"))
+    -- the game keeps naming the item after you used it up (user report 2026-11-28: the Fresh Zhevra
+    -- Carcass button stayed after using it): no button for an item you no longer hold
+    if itemID then
+        local f = (C_Item and C_Item.GetItemCount) or GetItemCount
+        local okC, n = pcall(f, itemID)
+        if okC and tonumber(n) == 0 then return nil end
+    end
     return { link = link, icon = icon, charges = charges, itemID = itemID }
 end
 
@@ -138,6 +145,19 @@ local function build(questID, logIndex, info, zone)
     if QS then
         q.timeLeft = not q.isFailed and left or nil
         q.isEscort = QS.IsEscort(questID, title, q.lines)
+    end
+    -- a helper item of the quest that you hold (Data/HelperItems.lua): its use button when the quest
+    -- has none, and the time it has left before it runs out
+    local HI = NA.HelperItems
+    if HI and not complete and not q.isFailed then
+        local h = HI.For(questID)
+        if h then
+            q.helperItem = h
+            if not q.item and h.usable and h.link then
+                q.item = { link = h.link, icon = h.icon, itemID = h.itemID }
+            end
+            q.itemTimeLeft = h.expiresIn
+        end
     end
     return q
 end

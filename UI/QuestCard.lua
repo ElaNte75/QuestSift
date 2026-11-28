@@ -87,7 +87,9 @@ end
 function Card.Apply(block, q, height, fsz)
     local CQ = NA.ClassQuests
     local isClass = CQ and CQ.IsClassQuest(q) or false
-    local timed = q.timeLeft ~= nil or q.isTimed == true -- (a failed timed quest keeps its "TIMED")
+    -- (a failed timed quest keeps its "TIMED"; a helper item that runs out counts too: Data/HelperItems.lua)
+    local timed = q.timeLeft ~= nil or q.isTimed == true or q.itemTimeLeft ~= nil
+    local timeLeft = q.timeLeft or q.itemTimeLeft
     local escort = q.isEscort and true or false
     local failed = q.isFailed and true or false
     if not (isClass or timed or escort or failed) then
@@ -126,8 +128,8 @@ function Card.Apply(block, q, height, fsz)
     card.timer:SetFont(FONT, headSize, "")
     card.timer:ClearAllPoints()
     card.timer:SetPoint("RIGHT", card, "TOPRIGHT", -6, -(headH / 2) - 1)
-    if q.timeLeft and not failed then
-        card.endsAt = GetTime() + q.timeLeft
+    if timeLeft and not failed then
+        card.endsAt = GetTime() + timeLeft
         card.askedAtZero = nil
         card.acc = 1
         card.timer:Show()

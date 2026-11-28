@@ -13,6 +13,7 @@ Core/Filters.lua
 Sounds/SoundList.lua
 Core/Sound.lua
 Data/QuestState.lua
+Data/HelperItems.lua
 Data/QuestSource.lua
 Data/MapInfo.lua
 Data/ZoneFilter.lua

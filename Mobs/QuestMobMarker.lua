@@ -246,7 +246,10 @@ local function getOverlay(plate)
 end
 
 -- the mark's colour by difficulty and the progress text (Mobs/MobLook.lua)
+local TICK = "Interface\\AddOns\\" .. ADDON .. "\\Media\\Marks\\Tick"
+
 local function styleMark(o, unit, quests, titles)
+    if o.isTick then NA.SetAtlasFirst(o.icon, ICON_ATLASES); o.isTick = nil end -- back to the "!"
     local ML = NA.MobLook
     local c = ML and ML.ColorFor(unit)
     o.icon:SetDesaturated(c ~= nil)
@@ -335,7 +338,7 @@ function Marker.UpdateUnit(unit)
         return
     end
     -- it only gives helper items you already hold (Mobs/MobHelperItems.lua, QuestieDB): the mark
-    -- stays, grey, and the mob no longer makes its quest "near"; for quests QuestieDB does not know,
+    -- becomes a green tick, and the mob no longer makes its quest "near"; for quests QuestieDB does not know,
     -- the quest's own text naming a quest item you hold (Mobs/MobTextItems.lua)
     local held = related and ((NA.MobHelperItems and NA.MobHelperItems.AllHeld(unit, titles, quests))
         or (NA.MobTextItems and NA.MobTextItems.AllHeld(unit, titles, quests)))
@@ -345,9 +348,13 @@ function Marker.UpdateUnit(unit)
         if counts then noteNear(titles) end
         showMark(plate, unit, quests, titles)
         if held then
+            -- you already hold what this mob gives: a green tick instead of the "!" (user decision
+            -- 2026-11-28); it turns back into the "!" when the item is gone (used, expired, dropped)
             local o = overlays[plate]
-            o.icon:SetDesaturated(true)
-            o.icon:SetVertexColor(0.6, 0.6, 0.6)
+            o.icon:SetTexture(TICK)
+            o.isTick = true
+            o.icon:SetDesaturated(false)
+            o.icon:SetVertexColor(0.25, 1, 0.25)
             o.progress:Hide()
         end
     else

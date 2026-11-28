@@ -107,6 +107,10 @@ function Info.Build(quest, opts)
             add("sub", "Timed quest - " .. NA.QuestState.FormatTime(quest.timeLeft) .. " left", ORANGE)
         end
         if quest.isEscort then add("sub", "Escort quest", { 0.3, 0.85, 0.45 }) end
+        if quest.itemTimeLeft and quest.helperItem and NA.QuestState then
+            local name = NA.QuestSteps and NA.QuestSteps.ItemName(quest.helperItem.itemID) or "The item"
+            add("sub", name .. " runs out in " .. NA.QuestState.FormatTime(quest.itemTimeLeft), ORANGE)
+        end
     end
 
     -- how far, and is something of it right here
