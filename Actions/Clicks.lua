@@ -20,7 +20,7 @@ end
 function Actions.OnClick(questID, button)
     if not questID then return end
     if IsShiftKeyDown() then
-        pcall(C_QuestLog.RemoveQuestWatch, questID)
+        NA.QuestSource.Hide(questID) -- out of our list until you tick it again (Data/QuestSource.lua)
         if NA.Tracker then NA.Tracker.RequestRefresh() end
         return
     end

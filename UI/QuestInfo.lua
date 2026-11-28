@@ -192,7 +192,7 @@ function Info.Build(quest, opts)
         if NA.QuestInfoWindow and NA.QuestInfoWindow.ButtonOn() then
             add("hint", "More (the quest, rewards): click i", GOLD)
         end
-        add("hint", "Click: quest log   Shift-click: stop tracking   Circle: focus", { 0.5, 0.5, 0.5 })
+        add("hint", "Click: quest log   Shift-click: hide   Circle: focus", { 0.5, 0.5, 0.5 })
     end
     return out
 end

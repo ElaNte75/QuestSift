@@ -1,4 +1,5 @@
--- Data: reads the tracked quests from the game and returns plain tables.
+-- Data: reads the quests in your quest log from the game and returns plain tables (all of them,
+-- tracked or not, minus the ones you hid with Shift-click).
 -- Result per quest: { questID, title, level, isComplete, lines = { {text, finished, plain} ... } }
 local ADDON, NA = ...
 
@@ -20,26 +21,60 @@ local function withFocused(ids, seen)
     return ids
 end
 
-local function trackedIDs()
-    local ids = {}
-    local seen = {}
+-- is the game tracking this quest (its tick in the quest log)?
+local function isWatched(questID)
     local QL = C_QuestLog
     if QL.GetNumQuestWatches and QL.GetQuestIDForQuestWatchIndex then
         for i = 1, QL.GetNumQuestWatches() or 0 do
-            local id = QL.GetQuestIDForQuestWatchIndex(i)
-            if id and not seen[id] then seen[id] = true; ids[#ids + 1] = id end
+            if QL.GetQuestIDForQuestWatchIndex(i) == questID then return true end
         end
-        if #ids > 0 then return withFocused(ids, seen) end
+        return false
     end
-    -- Fallback: walk the quest log and keep watched quests.
+    if QL.GetQuestWatchType then
+        local ok, w = pcall(QL.GetQuestWatchType, questID)
+        return ok and w ~= nil
+    end
+    return false
+end
+
+-- every quest in the quest log, not only the ones the game tracks (user decision 2026-11-28: the
+-- game tracks 25 at most, so new quests got no tick and never reached the list; our filters decide
+-- what shows). Left out: quests you hid with Shift-click (NA.db.hiddenQuests) - one comes back when
+-- you tick it again in the game's quest log; while you focus it, it shows too (Quests/FocusFirst.lua).
+local hiddenAt = {} -- questID -> GetTime() of the Shift-click (the game may still list its tick a moment)
+local function trackedIDs()
+    local ids, seen = {}, {}
+    local QL = C_QuestLog
+    NA.db.hiddenQuests = NA.db.hiddenQuests or {}
+    local hidden = NA.db.hiddenQuests
+    local inLog = {}
     for i = 1, QL.GetNumQuestLogEntries() or 0 do
         local info = QL.GetInfo(i)
-        if info and not info.isHeader and info.questID and QL.GetQuestWatchType and QL.GetQuestWatchType(info.questID) then
-            ids[#ids + 1] = info.questID
-            seen[info.questID] = true
+        local id = info and not info.isHeader and not info.isHidden and info.questID
+        if id and id ~= 0 and not seen[id] then
+            inLog[id] = true
+            -- ticked again: back in the list
+            if hidden[id] and GetTime() - (hiddenAt[id] or 0) > 2 and isWatched(id) then hidden[id] = nil end
+            if not hidden[id] then
+                seen[id] = true
+                ids[#ids + 1] = id
+            end
         end
     end
+    -- forget hidden quests that left the quest log (done / abandoned); only with a full log read
+    if next(inLog) then
+        for id in pairs(hidden) do if not inLog[id] then hidden[id] = nil end end
+    end
     return withFocused(ids, seen)
+end
+
+-- Shift-click in our list: the quest leaves the list (and loses its tick in the game)
+function Source.Hide(questID)
+    if not questID then return end
+    NA.db.hiddenQuests = NA.db.hiddenQuests or {}
+    NA.db.hiddenQuests[questID] = true
+    hiddenAt[questID] = GetTime()
+    if C_QuestLog.RemoveQuestWatch then pcall(C_QuestLog.RemoveQuestWatch, questID) end
 end
 
 local function objectiveLines(questID, logIndex)
