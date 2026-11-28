@@ -54,6 +54,8 @@ end
 function AF.LastSet() return lastSet end
 -- the quest the player focused and auto focus is leaving alone right now (nil = none)
 function AF.ManualID() if manualID and manualID ~= 0 then return manualID end return nil end
+-- you pinned / unpinned a quest (Quests/Pins.lua): your pins lead now, not an earlier focus of yours
+function AF.ClearManual() manualID, clearedNear, manualDone = nil, nil, nil end
 
 function AF.IsOn()
     return NA.db.autoFocusNearest ~= false
@@ -176,6 +178,14 @@ local function update(visible)
             end
         end
         manualID, clearedNear = nil, nil
+    end
+
+    -- pinned quests (Quests/Pins.lua): the focus follows the nearest pinned one, any distance
+    local pinned = NA.Pins and NA.Pins.Any() and NA.Pins.First(visible)
+    if pinned then
+        if cur ~= pinned.questID then setFocus(pinned.questID) end
+        lastSet, lastSeen = pinned.questID, pinned.questID
+        return
     end
 
     if not near then

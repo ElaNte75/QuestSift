@@ -18,6 +18,7 @@
 - Dungeon quests are now recognised from Questie's database too (the game on some servers doesn't mark them), so the "Hide dungeon quests" button really hides them
 - The list now takes every quest in your quest log, not only the ones the game tracks (the game tracks 25 at most, so newer quests never reached the list); the filters decide what shows
 - Shift-click on a quest hides it from the list (remembered); tick it again in the game's quest log to bring it back
+- Pin several quests: a click on a quest's round icon pins / unpins it; pinned quests stay on top of the list, nearest first, and the arrow follows the nearest pinned one
 - No extra strip of background under the list when the last quest has a card
 
 ## 0.1.2 (2026-11-23)

@@ -143,7 +143,8 @@ function Block.New(parent)
     titleBtn:SetScript("OnLeave", onLeave)
     poi:SetScript("OnClick", function()
         if demo() then return end
-        if NA.Actions then NA.Actions.ToggleFocus(self.questID) end
+        -- pin / unpin: several quests can be pinned, the arrow follows the nearest (Quests/Pins.lua)
+        if NA.Pins then NA.Pins.Toggle(self.questID) elseif NA.Actions then NA.Actions.ToggleFocus(self.questID) end
     end)
     poi:SetScript("OnEnter", onEnter)
     poi:SetScript("OnLeave", onLeave)
@@ -217,12 +218,14 @@ function Block:SetData(q, width)
 
     -- Same art the game uses: normal = yellow glyph on dark ring;
     -- focused = "SuperTracked" ring (yellow inside) + "Brown" glyph (dark dots) + soft outer glow.
+    -- a pinned quest (Quests/Pins.lua) has the same look; only the one the arrow follows glows
     local focused = NA.Actions and NA.Actions.GetFocusedQuestID() == q.questID
+    local pinned = NA.Pins and NA.Pins.Is(q.questID)
     self.disc:Hide()
     self.glyph:SetVertexColor(1, 1, 1)
-    if focused then
+    if focused or pinned then
         NA.SetAtlas(self.ring, "UI-QuestPoi-QuestNumber-SuperTracked", "UI-QuestPoi-QuestNumber")
-        self.glow:Show()
+        self.glow:SetShown(focused and true or false)
         local glyphNames = q.isComplete and { "UI-QuestPoi-QuestBangTurnIn", "UI-QuestIcon-TurnIn-Brown" } or { "Quest-In-Progress-Icon-Brown" }
         local ok, used = NA.SetAtlasFirst(self.glyph, glyphNames)
         NA.focusGlyphAtlas = ok and used or "none (dark tint fallback)"

@@ -78,6 +78,11 @@ function Tracker.Refresh()
         local okFF, ordered = NA.SafeCall(NA.FocusFirst.Apply, visible, pool)
         if okFF and ordered then visible = ordered end
     end
+    -- pinned quests (click on the round icon): on top, the nearest first (Quests/Pins.lua)
+    if NA.Pins then
+        local okP, withPins = NA.SafeCall(NA.Pins.Apply, visible, pool)
+        if okP and withPins then visible = withPins end
+    end
     -- class quests: always shown, above everything (Quests/ClassQuests.lua)
     local okCQ, withClass = NA.SafeCall(NA.ClassQuests.Apply, visible, pool)
     if okCQ and withClass then visible = withClass end
