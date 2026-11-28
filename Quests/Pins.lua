@@ -31,7 +31,10 @@ function Pins.Toggle(questID)
     if p[questID] then p[questID] = nil else p[questID] = true end
     -- your pins now lead: a focus you chose earlier (map / quest log) no longer holds the arrow
     if NA.AutoFocus and NA.AutoFocus.ClearManual then NA.AutoFocus.ClearManual() end
-    if not Pins.Any() and NA.AutoFocus and not NA.AutoFocus.IsOn() then setFocus(0) end
+    -- the last pin removed: the focus goes too, as when you cleared your focus before (user report
+    -- 2026-11-28: after unpinning both, one still held the focus). Automatic focus then waits until
+    -- another quest becomes the closest (Quests/AutoFocus.lua: "you cleared the focus").
+    if not Pins.Any() then setFocus(0) end
     if NA.Tracker then NA.Tracker.RequestRefresh() end
 end
 
