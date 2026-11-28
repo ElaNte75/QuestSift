@@ -1,5 +1,5 @@
 -- Filter "Dungeon":
---  * outside an instance: hides quests the game marks as dungeon (or raid) quests. Such quests
+--  * outside an instance: hides quests the game marks as dungeon (or raid) quests, or whose zone in Questie's database is a dungeon (or raid) - the game on this server marks none (seen 2026-11-28). Such quests
 --    also get no automatic focus (Quests/AutoFocus.lua). A dungeon quest the game doesn't mark stays shown.
 --  * inside a dungeon / raid / battleground / arena / scenario: the list shows only the quests filed
 --    under that place's name in the quest log - tracked or not - whatever the other filters (and this
@@ -38,7 +38,9 @@ end
 function Dungeon.IsDungeonQuest(questID)
     if not (questID and C_QuestLog.GetQuestTagInfo) then return false end
     local ok, tag = pcall(C_QuestLog.GetQuestTagInfo, questID)
-    return ok and type(tag) == "table" and DUNGEON_TAGS[tag.tagID] == true or false
+    if ok and type(tag) == "table" and DUNGEON_TAGS[tag.tagID] == true then return true end
+    -- this server's game doesn't mark them: Questie's database says where the quest is done
+    return NA.QuestieDB and NA.QuestieDB.IsDungeonQuest and NA.QuestieDB.IsDungeonQuest(questID) == true or false
 end
 
 -- true = the filter is on and this quest must be hidden right now

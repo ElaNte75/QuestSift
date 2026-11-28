@@ -10,6 +10,7 @@ local MDP = {}
 NA.MapDungeonPins = MDP
 
 local TICK = 0.2
+local TEMPLATES = { "QuestPinTemplate", "QuestBlobPinTemplate" } -- the circles and the quest areas
 local hidAny = false
 
 local function hides(pin)
@@ -21,7 +22,7 @@ end
 -- every marker on the open map
 function MDP.Update()
     local map = WorldMapFrame
-    if not (map and map:IsShown() and map.EnumerateAllPins) then return end
+    if not (map and map:IsShown() and map.EnumeratePinsByTemplate) then return end
     local D = NA.DungeonFilter
     if not D then return end
     local on = NA.Filters.IsEnabled(D) and not D.InInstance()
@@ -33,25 +34,41 @@ function MDP.Update()
         end
         return
     end
-    local ok, iter = pcall(map.EnumerateAllPins, map)
-    if not ok or not iter then return end
-    for pin in iter do
-        if pin:IsShown() and hides(pin) then
-            pin:Hide()
-            hidAny = true
+    -- the game's quest markers (the map on this server has no "all pins" list - seen in game)
+    for _, tpl in ipairs(TEMPLATES) do
+        local ok, iter = pcall(map.EnumeratePinsByTemplate, map, tpl)
+        if ok and iter then
+            for pin in iter do
+                if pin:IsShown() and hides(pin) then
+                    pin:Hide()
+                    hidAny = true
+                end
+            end
         end
     end
 end
 
-NA.OnInit(function()
+-- the world map may be made after login (it loads when first needed): a small frame inside it that
+-- looks while the map is open (as UI/MapArea.lua does)
+local function attach()
     local map = WorldMapFrame
-    if not map then return end
-    map:HookScript("OnShow", function() NA.SafeCall(MDP.Update) end)
-    local acc = 0
-    map:HookScript("OnUpdate", function(_, elapsed)
-        acc = acc + elapsed
+    if not map or MDP.driver then return end
+    local driver = CreateFrame("Frame", nil, map)
+    local acc = TICK
+    driver:SetScript("OnShow", function() acc = TICK end)
+    driver:SetScript("OnUpdate", function(_, elapsed)
+        acc = acc + (elapsed or 0)
         if acc < TICK then return end
         acc = 0
         NA.SafeCall(MDP.Update)
     end)
+    MDP.driver = driver
+end
+
+NA.OnInit(function()
+    attach()
+    local ev = CreateFrame("Frame")
+    pcall(ev.RegisterEvent, ev, "ADDON_LOADED")
+    ev:SetScript("OnEvent", function() attach() end)
+    MDP.events = ev
 end)

@@ -90,6 +90,34 @@ function QL.Item(id, key) return get(IDB, id, key) end
 function QL.Npc(id, key) return get(NDB, id, key) end
 function QL.Object(id, key) return get(ODB, id, key) end
 
+-- Questie's dungeon list: areaID -> true for every dungeon / raid (and the other area IDs it goes by)
+local dungeonAreas
+local function dungeonList()
+    if dungeonAreas then return dungeonAreas end
+    local sup = LQ and LQ.Support
+    local ok, zdb = pcall(function() return sup and sup.Get and sup.Get("ZoneDB") end)
+    local list = ok and type(zdb) == "table" and type(zdb.private) == "table" and zdb.private.dungeons
+    if type(list) ~= "table" then return nil end
+    dungeonAreas = {}
+    for areaID, entry in pairs(list) do
+        dungeonAreas[areaID] = true
+        if type(entry) == "table" and type(entry[2]) == "table" then
+            for _, alt in ipairs(entry[2]) do dungeonAreas[alt] = true end
+        end
+    end
+    return dungeonAreas
+end
+
+-- true when Questie says the quest is done inside a dungeon / raid (its zone is one); nil = unknown
+-- (this server's game doesn't mark dungeon quests itself - seen in game 2026-11-28)
+function QL.IsDungeonQuest(questID)
+    local zone = QL.Quest(questID, "zoneOrSort")
+    if type(zone) ~= "number" or zone <= 0 then return nil end
+    local list = dungeonList()
+    if not list then return nil end
+    return list[zone] == true
+end
+
 -- ---------------------------------------------------------------- index item -> quests
 local index, indexDone, ids, pos = {}, false, nil, 1
 local builder = CreateFrame("Frame")

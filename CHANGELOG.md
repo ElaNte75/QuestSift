@@ -15,6 +15,7 @@
 - With a special quest (class, timed, escort) the folded list also opens once when you log in or reload, land, come into a city or come back to life
 - After a flight the list opens as soon as you land (outside a city), even when it has no quests to show there
 - The "Hide dungeon quests" button (skull) now also hides those quests' markers on the world map while you are outside the dungeon
+- Dungeon quests are now recognised from Questie's database too (the game on some servers doesn't mark them), so the "Hide dungeon quests" button really hides them
 - No extra strip of background under the list when the last quest has a card
 
 ## 0.1.2 (2026-11-23)
