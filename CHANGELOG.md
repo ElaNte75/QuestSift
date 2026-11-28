@@ -13,6 +13,7 @@
 - A new class quest is always tracked: if the game doesn't take the tracking the first time, it is tried again (before, such a quest could stay out of the list)
 - The folded list (in a city, on a flight, while dead) opens by itself when a quest gets a new card - a class quest you just took, a timed or escort quest that starts, a quest that failed
 - With a special quest (class, timed, escort) the folded list also opens once when you log in or reload, land, come into a city or come back to life
+- After a flight the list opens as soon as you land (outside a city), even when it has no quests to show there
 - No extra strip of background under the list when the last quest has a card
 
 ## 0.1.2 (2026-11-23)

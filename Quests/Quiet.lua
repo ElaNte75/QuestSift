@@ -2,7 +2,8 @@
 --   * flying (quietFlying): no quest-mob marks, no sounds, no arrow, and the list folds up like in a
 --     city (user decision 2026-11-10), opening again when you land
 --   * major city (quietCities): the same, and the quest list folds up to its title
---   * both: the automatic focus stops (Quests/AutoFocus.lua). When you land / leave the city the list
+--   * both: the automatic focus stops (Quests/AutoFocus.lua). When you land the list opens at once,
+--     even empty (user decision 2026-11-28). When you leave the city the list
 --     opens again as soon as it has something to show (class quest, your focus, quests within the
 --     distance) - even if it was folded before (user decision 2026-11-11); folding it by hand after
 --     that keeps it folded.
@@ -83,16 +84,23 @@ local wasFlying, wasDead, wasInCity
 local function arrivals()
     local flying, dead, inCity = Q.IsFlying(), Q.IsDead(), cityQuiet()
     local arrived = (wasFlying and not flying) or (wasDead and not dead) or (inCity and wasInCity == false)
+    local landed = wasFlying and not flying
     wasFlying, wasDead, wasInCity = flying, dead, inCity
     if arrived and NA.CardOpen then NA.CardOpen.Arrived() end
+    return landed
 end
 
 function Q.Check()
-    arrivals()
+    local landed = arrivals()
     local city = cityQuiet() or flyingQuiet() or Q.IsDead()
     if city ~= wasCity then
         if city then
             NA.db.collapsedAll = true
+            expandPending = false
+        elseif landed then
+            -- after a flight the list opens right away, even with nothing to show (user decision
+            -- 2026-11-28: it stayed folded after landing in a zone with no quests in the list)
+            NA.db.collapsedAll = false
             expandPending = false
         elseif wasCity == true or NA.db.quietCityFolded then
             expandPending = true -- UI/Tracker.lua opens the list once it has quests (Q.AfterQuiet)
