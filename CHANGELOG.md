@@ -14,6 +14,7 @@
 - The folded list (in a city, on a flight, while dead) opens by itself when a quest gets a new card - a class quest you just took, a timed or escort quest that starts, a quest that failed
 - With a special quest (class, timed, escort) the folded list also opens once when you log in or reload, land, come into a city or come back to life
 - After a flight the list opens as soon as you land (outside a city), even when it has no quests to show there
+- The "Hide dungeon quests" button (skull) now also hides those quests' markers on the world map while you are outside the dungeon
 - No extra strip of background under the list when the last quest has a card
 
 ## 0.1.2 (2026-11-23)

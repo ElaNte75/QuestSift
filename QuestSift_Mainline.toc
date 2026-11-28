@@ -50,6 +50,7 @@ UI/ArrowCombat.lua
 UI/ArrowCorpse.lua
 UI/QuestArea.lua
 UI/MapArea.lua
+UI/MapDungeonPins.lua
 UI/MinimapArea.lua
 UI/MinimapButton.lua
 UI/HeaderToggles.lua
