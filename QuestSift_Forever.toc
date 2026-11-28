@@ -43,6 +43,7 @@ Quests/FocusFirst.lua
 Quests/ClassQuests.lua
 Quests/TurnInMode.lua
 UI/Demo.lua
+UI/CardOpen.lua
 UI/Tracker.lua
 UI/Arrow.lua
 UI/ArrowCombat.lua

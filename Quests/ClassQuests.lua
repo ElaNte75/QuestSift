@@ -68,16 +68,19 @@ local function classQuestsInLog()
     return found
 end
 
+-- the watch list itself first (the list we show is made from it); the other way only when the
+-- game has no watch list (user report 2026-11-28: "The Great Cat Spirit" counted as tracked, wasn't)
 local function isWatched(questID)
     local QL = C_QuestLog
-    if QL.GetQuestWatchType then
-        local ok, w = pcall(QL.GetQuestWatchType, questID)
-        if ok and w ~= nil then return true end
-    end
     if QL.GetNumQuestWatches and QL.GetQuestIDForQuestWatchIndex then
         for i = 1, QL.GetNumQuestWatches() or 0 do
             if QL.GetQuestIDForQuestWatchIndex(i) == questID then return true end
         end
+        return false
+    end
+    if QL.GetQuestWatchType then
+        local ok, w = pcall(QL.GetQuestWatchType, questID)
+        if ok and w ~= nil then return true end
     end
     return false
 end
@@ -90,7 +93,11 @@ local function watch(questID, logIndex)
     if type(AddQuestWatch) == "function" and logIndex then pcall(AddQuestWatch, logIndex) end
 end
 
--- track every class quest we haven't tracked before
+local MAX_TRIES = 5 -- per quest and session: the game may refuse (e.g. too many tracked quests)
+local tries = {}
+
+-- track every class quest we haven't tracked before. It counts as done only once the game really
+-- shows it tracked; if not, we try again at the next quest log update (a few times at most).
 function CQ.Check()
     NA.db.classTracked = NA.db.classTracked or {}
     local done = NA.db.classTracked
@@ -98,8 +105,14 @@ function CQ.Check()
     local added = false
     for questID, logIndex in pairs(inLog) do
         if not done[questID] then
-            if not isWatched(questID) then watch(questID, logIndex); added = true end
-            done[questID] = true
+            if not isWatched(questID) and (tries[questID] or 0) < MAX_TRIES then
+                tries[questID] = (tries[questID] or 0) + 1
+                watch(questID, logIndex)
+            end
+            if isWatched(questID) then
+                done[questID] = true
+                added = true
+            end
         end
     end
     -- (questIDs are kept: there are only a few class quests, and forgetting one while the quest

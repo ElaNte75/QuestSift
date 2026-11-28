@@ -83,15 +83,25 @@ local function create(block)
     return card
 end
 
+-- which cards a quest has: class, timed, escort, failed (each true / false)
+-- (also asked by UI/CardOpen.lua: the list opens when a quest gets a card)
+function Card.Kinds(q)
+    local CQ = NA.ClassQuests
+    return {
+        class = CQ and CQ.IsClassQuest(q) or false,
+        -- (a failed timed quest keeps its "TIMED"; a helper item that runs out counts too: Data/HelperItems.lua)
+        timed = q.timeLeft ~= nil or q.isTimed == true or q.itemTimeLeft ~= nil,
+        escort = q.isEscort and true or false,
+        failed = q.isFailed and true or false,
+    }
+end
+
 -- shows / hides the card for this quest; returns the room it needs above and below the quest
 function Card.Apply(block, q, height, fsz)
     local CQ = NA.ClassQuests
-    local isClass = CQ and CQ.IsClassQuest(q) or false
-    -- (a failed timed quest keeps its "TIMED"; a helper item that runs out counts too: Data/HelperItems.lua)
-    local timed = q.timeLeft ~= nil or q.isTimed == true or q.itemTimeLeft ~= nil
+    local k = Card.Kinds(q)
+    local isClass, timed, escort, failed = k.class, k.timed, k.escort, k.failed
     local timeLeft = q.timeLeft or q.itemTimeLeft
-    local escort = q.isEscort and true or false
-    local failed = q.isFailed and true or false
     if not (isClass or timed or escort or failed) then
         if block.card then
             block.card:SetScript("OnUpdate", nil)

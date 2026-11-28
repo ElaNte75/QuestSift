@@ -90,6 +90,8 @@ function Tracker.Refresh()
     Tracker.questCount = #visible
     -- after a flight / leaving a city the list opens once it has something to show (Quests/Quiet.lua)
     if NA.Quiet then NA.Quiet.AfterQuiet(#visible) end
+    -- a quest just got a card (class / timed / escort / failed): the folded list opens (UI/CardOpen.lua)
+    if NA.CardOpen then NA.SafeCall(NA.CardOpen.Check, visible, all) end
     Tracker.visibleTitles = {}
     for _, q in ipairs(visible) do Tracker.visibleTitles[q.title] = true end
 
