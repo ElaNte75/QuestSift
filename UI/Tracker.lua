@@ -98,7 +98,11 @@ function Tracker.Refresh()
     -- a quest just got a card (class / timed / escort / failed): the folded list opens (UI/CardOpen.lua)
     if NA.CardOpen then NA.SafeCall(NA.CardOpen.Check, visible, all) end
     Tracker.visibleTitles = {}
-    for _, q in ipairs(visible) do Tracker.visibleTitles[q.title] = true end
+    Tracker.visibleOrder = {} -- title -> place in the list (1 = top); the mark on a mob shows the top one (Mobs/MobLook.lua)
+    for i, q in ipairs(visible) do
+        Tracker.visibleTitles[q.title] = true
+        if not Tracker.visibleOrder[q.title] then Tracker.visibleOrder[q.title] = i end
+    end
 
     -- size: width from the options; height = what the quests need, but never more than the
     -- maximum height (then the list scrolls with the mouse wheel)

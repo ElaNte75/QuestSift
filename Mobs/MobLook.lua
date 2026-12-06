@@ -46,27 +46,60 @@ end
 
 -- "3/10" for the first objective this mob still counts for, or nil
 -- tooltipQuests: { title, progress } from the mob's tooltip (Mobs/QuestMobMarker.lua)
+-- A mob that counts for several quests shows the numbers of ONE of them (user decision 2026-12-06):
+-- the focused quest, else the one highest in our list, else the tooltip's order.
+local function byPriority(titles)
+    local T = NA.Tracker
+    local all = T and T.allQuests or {}
+    local focusTitle
+    local A = NA.Actions
+    local fid = A and A.GetFocusedQuestID and A.GetFocusedQuestID()
+    if fid then
+        for _, q in ipairs(all) do
+            if q.questID == fid then focusTitle = q.title; break end
+        end
+    end
+    local order = T and T.visibleOrder or {}
+    local list = {}
+    for i, t in ipairs(titles or {}) do
+        local rank = (t == focusTitle) and 0 or (order[t] or (1000 + i))
+        list[#list + 1] = { title = t, rank = rank, i = i }
+    end
+    table.sort(list, function(x, y)
+        if x.rank ~= y.rank then return x.rank < y.rank end
+        return x.i < y.i
+    end)
+    return list
+end
+
+-- "3/10" of one quest this mob still counts for (by byPriority), or nil
+local function fromLines(q, name)
+    if not (q and name) or q.isComplete then return nil end
+    for _, line in ipairs(q.lines or {}) do
+        if not line.finished and line.text and line.text:lower():find(name, 1, true) then
+            local a, b = line.text:match("(%d+)%s*/%s*(%d+)")
+            if a then return a .. "/" .. b end
+        end
+    end
+    return nil
+end
+
 function ML.ProgressFor(unit, tooltipQuests, titles)
     if not ML.ProgressOn() then return nil end
-    local wanted = {}
-    for _, t in ipairs(titles or {}) do wanted[t] = true end
+    local fromTip = {}
     for _, t in ipairs(tooltipQuests or {}) do
-        if wanted[t.title] and t.progress then return t.progress end
+        if t.progress and not fromTip[t.title] then fromTip[t.title] = t.progress end
     end
-    -- no numbers in the tooltip: look for an objective of the quest that names this mob
-    local all = NA.Tracker and NA.Tracker.allQuests
+    local all = NA.Tracker and NA.Tracker.allQuests or {}
+    local byTitle = {}
+    for _, q in ipairs(all) do byTitle[q.title] = byTitle[q.title] or q end
     local name = UnitName(unit)
-    if not (all and name) then return nil end
-    name = name:lower()
-    for _, q in ipairs(all) do
-        if wanted[q.title] and not q.isComplete then
-            for _, line in ipairs(q.lines or {}) do
-                if not line.finished and line.text and line.text:lower():find(name, 1, true) then
-                    local a, b = line.text:match("(%d+)%s*/%s*(%d+)")
-                    if a then return a .. "/" .. b end
-                end
-            end
-        end
+    name = name and name:lower()
+    -- the quest in front first: its tooltip numbers, or - with no numbers in the tooltip - its
+    -- objective that names this mob; nothing for it = the next quest
+    for _, e in ipairs(byPriority(titles)) do
+        local p = fromTip[e.title] or fromLines(byTitle[e.title], name)
+        if p then return p end
     end
     return nil
 end

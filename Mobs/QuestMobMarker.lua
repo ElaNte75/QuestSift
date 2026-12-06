@@ -240,7 +240,13 @@ local function getOverlay(plate)
     local progress = f:CreateFontString(nil, "OVERLAY")
     progress:SetFont("Fonts\\FRIZQT__.TTF", 11, "OUTLINE")
     progress:SetPoint("RIGHT", icon, "LEFT", 4, 0)
-    o = { frame = f, icon = icon, name = name, progress = progress }
+    -- how many of your quests need this mob, small at the top right of the "!" (shown from 2 up;
+    -- user decision 2026-12-06)
+    local count = f:CreateFontString(nil, "OVERLAY")
+    count:SetFont("Fonts\\FRIZQT__.TTF", 9, "OUTLINE")
+    count:SetPoint("BOTTOMLEFT", icon, "TOPRIGHT", -6, -7)
+    count:Hide()
+    o = { frame = f, icon = icon, name = name, progress = progress, count = count }
     overlays[plate] = o
     return o
 end
@@ -261,6 +267,14 @@ local function styleMark(o, unit, quests, titles)
         o.progress:Show()
     else
         o.progress:Hide()
+    end
+    local n = titles and #titles or 0
+    if n >= 2 then
+        o.count:SetText(n)
+        if c then o.count:SetTextColor(c[1], c[2], c[3]) else o.count:SetTextColor(1, 0.82, 0) end
+        o.count:Show()
+    else
+        o.count:Hide()
     end
 end
 
@@ -292,7 +306,7 @@ end
 
 local function hideMark(plate)
     local o = overlays[plate]
-    if o then o.icon:Hide(); o.name:Hide(); o.progress:Hide() end
+    if o then o.icon:Hide(); o.name:Hide(); o.progress:Hide(); o.count:Hide() end
 end
 
 -- In name-only mode the game's own plate drawing is kept invisible (and made invisible again
@@ -356,6 +370,7 @@ function Marker.UpdateUnit(unit)
             o.icon:SetDesaturated(false)
             o.icon:SetVertexColor(0.25, 1, 0.25)
             o.progress:Hide()
+            o.count:Hide()
         end
     else
         hideMark(plate)

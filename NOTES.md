@@ -1,0 +1,17 @@
+# QuestSift - notes
+
+## How we work (user decision 2026-12-06)
+- We work directly in the game folder: `_forever_/Interface/AddOns/QuestSift`. No other copies anywhere.
+- Every change we like goes to GitHub right away, with a CHANGELOG.md line and these notes. GitHub may
+  be ahead of the version we play: CHANGELOG.md shows what it has more.
+- CurseForge publish only when the user says so (publish skill, "Addon Ship" tools on the Desktop).
+- GitHub holds only the clean add-on: no debug code, no tools (the QuestSift_Debug add-on stays local).
+
+## Open
+- Quest progress in the list could lag behind the game (8/10 shown at 10/10). Fix in 0.1.3
+  (Data/QuestState.lua); not yet confirmed on a real timed / escort quest.
+
+## Decisions
+- 2026-12-06 Mob needed by several quests: small number next to the "!" (from 2 up). The progress shown
+  is the focused quest's, else the one highest in the list, else the tooltip's order
+  (Mobs/MobLook.lua, Mobs/QuestMobMarker.lua, UI/Tracker.lua visibleOrder).

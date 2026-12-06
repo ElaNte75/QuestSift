@@ -1,5 +1,9 @@
 # QuestSift changelog
 
+## 0.1.4
+
+- A mob that several of your quests need shows a small number next to its "!" (2, 3...). The progress next to the mark (e.g. 3/10) is the focused quest's; without a focus, the one highest in your list
+
 ## 0.1.3
 
 - Special quests in a card: class quests (your class colour), timed quests (with a countdown, red in the last minute) and escort quests, each with its own header
