@@ -61,6 +61,23 @@ local function mapHere(areaID, ctx)
     return nil
 end
 
+-- every place the missing helper items come from, on the game's maps (for UI/MapItemSpots.lua):
+-- list of { map = uiMapID, x, y (0..1), name = item name }; empty when nothing is missing
+function D.Spots(questID)
+    local QS = NA.QuestSteps
+    local out = {}
+    if not (questID and QS and QS.On() and QS.Missing) then return out end
+    if call(C_QuestLog.IsComplete, questID) then return out end
+    for _, itemID in ipairs(QS.Missing(questID)) do
+        local name = QS.ItemName(itemID)
+        for _, s in ipairs(sourceSpawns(itemID)) do
+            local m = NA.QuestieDB.UiMapOfArea and NA.QuestieDB.UiMapOfArea(s.area)
+            if m then out[#out + 1] = { map = m, x = s.x / 100, y = s.y / 100, name = name } end
+        end
+    end
+    return out
+end
+
 -- the detour for this quest:
 --   nil   = nothing missing (or nothing known): guide to the quest as usual
 --   false = an item is missing but it isn't found on this map: show no arrow

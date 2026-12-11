@@ -50,6 +50,7 @@ UI/Arrow.lua
 UI/ArrowCombat.lua
 UI/ArrowCorpse.lua
 UI/ArrowDetour.lua
+UI/MapItemSpots.lua
 UI/QuestArea.lua
 UI/MapArea.lua
 UI/MapDungeonPins.lua
