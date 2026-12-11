@@ -11,6 +11,7 @@
 -- Settings: arrowEnabled, arrowLocked, arrowPos {x, y} (centre, screen units from bottom-left),
 --   arrowStyle (STYLES key), arrowSize (px), arrowColor (COLORS key).
 -- Hidden in combat: UI/ArrowCombat.lua. Dead: leads to your corpse (UI/ArrowCorpse.lua).
+-- A helper item the quest needs is missing: leads there first (UI/ArrowDetour.lua).
 -- Our arrow pictures are white (Textures/Arrow_*.tga, made by _tools/make_arrows.py) and get
 -- tinted with the chosen colour; new picture files need a full game restart.
 local ADDON, NA = ...
@@ -216,6 +217,16 @@ function A.Update()
 
     local id = focusedID()
     if not id then return hide() end
+    -- a helper item the quest needs is missing: lead there first (UI/ArrowDetour.lua)
+    local DT = NA.ArrowDetour
+    local okD, detour = pcall(function() return DT and DT.Target(id) end)
+    if not okD then detour = nil end
+    if detour == false then return hide() end
+    if detour then
+        local face = facing()
+        if not face or detour.dist < A.ArriveYards() then return hide() end
+        return A.PointTo(detour.vec, detour.dist, face, detour.name)
+    end
     local ctx = NA.MapInfo.Get()
     local v = ctx.vec and ctx.vec[id]
     local d = ctx.dist and ctx.dist[id]

@@ -124,6 +124,24 @@ function QS.Before(questID)
     return out
 end
 
+-- helper items the quest needs that you don't have yet (the "Get ..." lines of QS.Before): list of itemIDs.
+-- Used by UI/ArrowDetour.lua to lead you to them before the quest's own spot.
+function QS.Missing(questID)
+    if not (QS.On() and questID) then return {} end
+    local out = {}
+    local given = Q(questID, "sourceItemId")
+    local objItems = objectiveItems(questID)
+    local helpers = Q(questID, "requiredSourceItems")
+    if type(helpers) == "table" then
+        for _, itemID in ipairs(helpers) do
+            if type(itemID) == "number" and itemID ~= given and not objItems[itemID] and QS.Have(itemID) == 0 then
+                out[#out + 1] = itemID
+            end
+        end
+    end
+    return out
+end
+
 local function lower(s) return type(s) == "string" and s:lower() or "" end
 
 -- where one of the game's objectives is: "dropped by ...", "in Alterac Mountains", or nil

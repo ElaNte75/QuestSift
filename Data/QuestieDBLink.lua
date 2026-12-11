@@ -108,6 +108,33 @@ local function dungeonList()
     return dungeonAreas
 end
 
+-- Questie's zone number (areaID, used in spawn lists) -> the game's map number (uiMapID); nil = unknown.
+-- Questie keeps the list as text ("return { ... }"): read once, its own corrections on top.
+local areaToMap
+local function readList(text)
+    if type(text) == "table" then return text end
+    if type(text) ~= "string" or not loadstring then return nil end
+    local fn = loadstring(text)
+    if not fn then return nil end
+    local ok, t = pcall(fn)
+    return ok and type(t) == "table" and t or nil
+end
+function QL.UiMapOfArea(areaID)
+    if type(areaID) ~= "number" then return nil end
+    if not areaToMap then
+        areaToMap = {}
+        local sup = LQ and LQ.Support
+        local ok, zdb = pcall(function() return sup and sup.Get and sup.Get("ZoneDB") end)
+        local p = ok and type(zdb) == "table" and type(zdb.private) == "table" and zdb.private
+        if p then
+            for k, v in pairs(readList(p.areaIdToUiMapId) or {}) do areaToMap[k] = v end
+            for k, v in pairs(readList(p.areaIdToUiMapIdOverride) or {}) do areaToMap[k] = v end
+        end
+    end
+    local m = areaToMap[areaID]
+    return (type(m) == "number" and m > 0) and m or nil
+end
+
 -- true when Questie says the quest is done inside a dungeon / raid (its zone is one); nil = unknown
 -- (this server's game doesn't mark dungeon quests itself - seen in game 2026-11-28)
 function QL.IsDungeonQuest(questID)

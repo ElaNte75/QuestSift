@@ -2,6 +2,7 @@
 
 ## 0.1.4
 
+- The arrow first leads you to an item the quest needs but you don't have yet (e.g. "The Sacred Flame": first the dryads that carry the empty Etched Phial, then the moonwell). It points at the nearest place on your map where the item drops, is found or sold; once the item is in your bags it goes back to the quest's own spot. If the item is only found in another zone, the arrow stays hidden (the quest box says where)
 - A mob that several of your quests need shows a small number next to its "!" (2, 3...). The progress next to the mark (e.g. 3/10) is the focused quest's; without a focus, the one highest in your list
 
 ## 0.1.3

@@ -20,6 +20,11 @@
   (Data/QuestState.lua); not yet confirmed on a real timed / escort quest.
 
 ## Decisions
+- 2026-12-11 Arrow detour for missing helper items (every quest, not one): while a helper item
+  (Questie requiredSourceItems, not an objective, not the giver's item) is missing and the quest isn't ready,
+  the arrow points to the nearest spawn on this map of the mobs / objects / vendors that give it; hidden if
+  only in another zone; back to the quest spot once held (UI/ArrowDetour.lua, QS.Missing,
+  QuestieDB UiMapOfArea). Not yet tested in game.
 - 2026-12-06 Mob needed by several quests: small number next to the "!" (from 2 up). The progress shown
   is the focused quest's, else the one highest in the list, else the tooltip's order
   (Mobs/MobLook.lua, Mobs/QuestMobMarker.lua, UI/Tracker.lua visibleOrder).
