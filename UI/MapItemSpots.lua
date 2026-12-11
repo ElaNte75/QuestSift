@@ -1,26 +1,39 @@
--- UI: marks on the world map and the minimap where you get a helper item the focused quest needs
--- but you don't have yet - the same places the arrow leads you to first (UI/ArrowDetour.lua).
--- E.g. "The Sacred Flame": a mark on every dryad that carries the empty Etched Phial.
---   * world map: on the map you are looking at (any zone); point at a mark = the item's name
---   * minimap: the marks around you, within the minimap's range
---   * the item is in your bags, or the quest is ready to hand in: the marks go away
--- User decision 2026-12-11: our own marks, not the game's single yellow waypoint.
+-- UI: on the world map, an oval around the places where you get a helper item the focused quest
+-- needs but you don't have yet - the same places the arrow leads you to first (UI/ArrowDetour.lua).
+-- E.g. "The Sacred Flame": an oval around the dryads that carry the empty Etched Phial.
+--   * places close together make one group, one oval each (two far groups = two ovals, so no oval
+--     covers empty ground between them)
+--   * a thin line around it and a light fill, in the look chosen for the quest areas
+--     (Options -> Map: colour, opacity, outline only, thickness - UI/MapArea.lua); map colours off =
+--     the game's blue
+--   * on the map you are looking at (any zone); the item is in your bags, or the quest is ready to
+--     hand in: the oval goes away. Not on the minimap (the arrow leads you there).
+-- The game draws its own quest areas itself and takes no points from add-ons, so this oval is ours,
+-- drawn on the map's own canvas so it follows zoom and scrolling.
+-- User decisions 2026-12-11: our own marks (not the game's yellow waypoint); an oval per group
+-- instead of one mark per place.
 local ADDON, NA = ...
 
 local MS = {}
 NA.MapItemSpots = MS
 
-local TEX = "Interface\\AddOns\\" .. ADDON .. "\\Media\\Marks\\Diamond"
-local COLOR = { 1, 0.82, 0.30 }  -- gold, like the arrow
-local WORLD_SIZE, MINI_SIZE = 14, 10
-local SPOT_TICK, MINI_TICK = 0.5, 0.1
+local SPOT_TICK, MAP_TICK = 0.5, 0.1
+local LINK_YARDS = 150   -- places closer than this (to any place of the group) join the group
+local PAD_YARDS = 25     -- room around the outer places
+local MIN_YARDS = 35     -- smallest half-size of an oval
+local SEGMENTS = 48      -- pieces of the line around an oval
+local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask" -- round picture: cuts the fill to an oval
 
--- minimap range (yards across) per zoom level 0..5, outdoors / indoors (the game's usual sizes)
-local MINI_OUT = { 466.667, 400, 333.333, 266.667, 200, 133.333 }
-local MINI_IN  = { 300, 240, 180, 120, 80, 50 }
+-- line colour for each colour of Options -> Map (UI/MapArea.lua COLORS)
+local LINE = {
+    SoftWhite = { 1, 1, 1 }, White = { 1, 1, 1 }, Grey = { 0.75, 0.75, 0.75 },
+    Orange = { 1, 0.55, 0.10 }, Amber = { 1, 0.75, 0.20 }, Red = { 1, 0.25, 0.20 },
+    Game = { 0.35, 0.65, 1 }, Blue = { 0.30, 0.50, 1 },
+}
+local GAME_FILL = "Interface\\WorldMap\\UI-QuestBlob-Inside"
 
-local spots = {}       -- current list from NA.ArrowDetour.Spots
-local worldPins, miniPins = {}, {}
+local spots = {}   -- current list from NA.ArrowDetour.Spots
+local ovals = {}   -- drawn ovals (frames), reused
 
 local function call(fn, ...)
     if type(fn) ~= "function" then return nil end
@@ -44,25 +57,82 @@ local function refreshSpots()
     spots = (ok and type(list) == "table") and list or {}
 end
 
--- ---------------------------------------------------------------- world map
-local function worldPin(i, canvas)
-    local p = worldPins[i]
-    if not p then
-        p = CreateFrame("Frame", nil, canvas)
-        p.tex = p:CreateTexture(nil, "OVERLAY")
-        p.tex:SetAllPoints()
-        p.tex:SetTexture(TEX)
-        p.tex:SetVertexColor(COLOR[1], COLOR[2], COLOR[3])
-        p:EnableMouse(true)
-        p:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText("Get " .. (self.name or ""), COLOR[1], COLOR[2], COLOR[3])
-            GameTooltip:Show()
-        end)
-        p:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        worldPins[i] = p
+-- the look: fill picture, line colour, opacity 0..1, outline only, line thickness (px)
+local function look()
+    local MA = NA.MapArea
+    if MA and MA.IsOn() then
+        local key = MA.Color()
+        return MA.TexPath("Fill"), LINE[key] or LINE.Game, MA.Opacity() / 100, MA.OutlineOnly(), 1 + MA.Thickness() * 0.5
     end
-    return p
+    return GAME_FILL, LINE.Game, 0.45, false, 2
+end
+
+-- places in yards on this map -> groups -> ovals { cx, cy, rx, ry } in yards
+local function groupsOf(points)
+    local n = #points
+    local group, out = {}, {}
+    for i = 1, n do
+        if not group[i] then
+            local list, k = { i }, 1
+            group[i] = true
+            while k <= #list do
+                local a = points[list[k]]
+                for j = 1, n do
+                    if not group[j] then
+                        local b = points[j]
+                        local dx, dy = a[1] - b[1], a[2] - b[2]
+                        if dx * dx + dy * dy <= LINK_YARDS * LINK_YARDS then
+                            group[j] = true
+                            list[#list + 1] = j
+                        end
+                    end
+                end
+                k = k + 1
+            end
+            -- oval: centre of the box around the group, half-sizes with room; then grown until
+            -- every place is inside
+            local x0, x1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge
+            for _, idx in ipairs(list) do
+                local p = points[idx]
+                x0, x1 = math.min(x0, p[1]), math.max(x1, p[1])
+                y0, y1 = math.min(y0, p[2]), math.max(y1, p[2])
+            end
+            local cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+            local rx = math.max((x1 - x0) / 2 + PAD_YARDS, MIN_YARDS)
+            local ry = math.max((y1 - y0) / 2 + PAD_YARDS, MIN_YARDS)
+            local worst = 1
+            for _, idx in ipairs(list) do
+                local p = points[idx]
+                local ex = (math.abs(p[1] - cx) + PAD_YARDS * 0.5) / rx
+                local ey = (math.abs(p[2] - cy) + PAD_YARDS * 0.5) / ry
+                worst = math.max(worst, ex * ex + ey * ey)
+            end
+            local grow = math.sqrt(worst)
+            out[#out + 1] = { cx = cx, cy = cy, rx = rx * grow, ry = ry * grow }
+        end
+    end
+    return out
+end
+
+local function ovalFrame(i, canvas)
+    local o = ovals[i]
+    if o then return o end
+    o = CreateFrame("Frame", nil, canvas)
+    o:EnableMouse(false)
+    o.fill = o:CreateTexture(nil, "BACKGROUND")
+    o.fill:SetAllPoints()
+    if o.CreateMaskTexture then
+        local m = o:CreateMaskTexture()
+        m:SetAllPoints()
+        pcall(m.SetTexture, m, MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        if o.fill.AddMaskTexture then o.fill:AddMaskTexture(m); o.masked = true end
+    end
+    o.lines = {}
+    if o.CreateLine then
+        for s = 1, SEGMENTS do o.lines[s] = o:CreateLine(nil, "ARTWORK") end
+    end
+    ovals[i] = o
+    return o
 end
 
 function MS.UpdateWorld()
@@ -71,79 +141,52 @@ function MS.UpdateWorld()
     local canvas = call(map.GetCanvas, map)
     local shown = call(map.GetMapID, map)
     local n = 0
-    if canvas and shown then
-        local w, h = canvas:GetWidth(), canvas:GetHeight()
-        local scale = call(map.GetCanvasScale, map) or 1
-        if scale <= 0 then scale = 1 end
-        local size = WORLD_SIZE / scale
+    local ww, wh
+    if shown and NA.MapInfo then ww, wh = NA.MapInfo.WorldSize(shown) end
+    if canvas and shown and ww then
+        local points = {}
         for _, s in ipairs(spots) do
-            if s.map == shown then
+            if s.map == shown then points[#points + 1] = { s.x * ww, s.y * wh } end
+        end
+        if #points > 0 then
+            local cw, ch = canvas:GetWidth(), canvas:GetHeight()
+            local sx, sy = cw / ww, ch / wh -- yards -> canvas units
+            local scale = call(map.GetCanvasScale, map) or 1
+            if scale <= 0 then scale = 1 end
+            local fillTex, rgb, alpha, outline, thick = look()
+            for _, g in ipairs(groupsOf(points)) do
                 n = n + 1
-                local p = worldPin(n, canvas)
-                p.name = s.name
-                p:SetSize(size, size)
-                p:ClearAllPoints()
-                p:SetPoint("CENTER", canvas, "TOPLEFT", s.x * w, -s.y * h)
-                p:SetFrameLevel(canvas:GetFrameLevel() + 2000)
-                p:Show()
-            end
-        end
-    end
-    for i = n + 1, #worldPins do worldPins[i]:Hide() end
-end
-
--- ---------------------------------------------------------------- minimap
-local function miniPin(i)
-    local p = miniPins[i]
-    if not p then
-        p = Minimap:CreateTexture(nil, "OVERLAY")
-        p:SetTexture(TEX)
-        p:SetVertexColor(COLOR[1], COLOR[2], COLOR[3])
-        p:SetSize(MINI_SIZE, MINI_SIZE)
-        miniPins[i] = p
-    end
-    return p
-end
-
-local function miniRadius()
-    local zoom = (call(Minimap.GetZoom, Minimap) or 0) + 1
-    local indoors = call(IsIndoors) and true or false
-    local list = indoors and MINI_IN or MINI_OUT
-    return (list[zoom] or list[1]) / 2
-end
-
-function MS.UpdateMini()
-    if not Minimap then return end
-    local n = 0
-    if #spots > 0 and NA.MapInfo then
-        local ctx = NA.MapInfo.Get()
-        local radius = miniRadius()
-        local half = Minimap:GetWidth() / 2
-        local rotate = GetCVar and GetCVar("rotateMinimap") == "1"
-        local face = rotate and call(GetPlayerFacing) or nil
-        for _, s in ipairs(spots) do
-            if s.map == ctx.mapID or s.map == ctx.zoneID then
-                local px, py = NA.MapInfo.PlayerPos(s.map)
-                local w, h = NA.MapInfo.WorldSize(s.map)
-                if px and w then
-                    local east, north = (s.x - px) * w, -(s.y - py) * h
-                    if face then
-                        local c, si = math.cos(face), math.sin(face)
-                        east, north = east * c + north * si, -east * si + north * c
-                    end
-                    local d = math.sqrt(east * east + north * north)
-                    if d < radius * 0.92 then
-                        n = n + 1
-                        local p = miniPin(n)
-                        p:ClearAllPoints()
-                        p:SetPoint("CENTER", Minimap, "CENTER", east / radius * half, north / radius * half)
-                        p:Show()
-                    end
+                local o = ovalFrame(n, canvas)
+                local w, h = g.rx * 2 * sx, g.ry * 2 * sy
+                o:SetSize(w, h)
+                o:ClearAllPoints()
+                o:SetPoint("CENTER", canvas, "TOPLEFT", g.cx * sx, -g.cy * sy)
+                o:SetFrameLevel(canvas:GetFrameLevel() + 2000)
+                -- fill (only where the round cut-out works; without it a square would show)
+                if o.masked and not outline then
+                    o.fill:SetTexture(fillTex)
+                    o.fill:SetAlpha(alpha * 0.6)
+                    o.fill:Show()
+                else
+                    o.fill:Hide()
                 end
+                -- line around it
+                local lw = thick / scale
+                for s = 1, #o.lines do
+                    local a0 = (s - 1) / SEGMENTS * 2 * math.pi
+                    local a1 = s / SEGMENTS * 2 * math.pi
+                    local l = o.lines[s]
+                    l:SetColorTexture(rgb[1], rgb[2], rgb[3], math.min(1, alpha + 0.4))
+                    l:SetThickness(lw)
+                    l:SetStartPoint("CENTER", o, math.cos(a0) * w / 2, math.sin(a0) * h / 2)
+                    l:SetEndPoint("CENTER", o, math.cos(a1) * w / 2, math.sin(a1) * h / 2)
+                    l:Show()
+                end
+                o:Show()
             end
         end
     end
-    for i = n + 1, #miniPins do miniPins[i]:Hide() end
+    for i = n + 1, #ovals do ovals[i]:Hide() end
 end
 
 -- ---------------------------------------------------------------- drivers
@@ -155,7 +198,7 @@ local function attachWorld()
     driver:SetScript("OnShow", function() acc = 1 end)
     driver:SetScript("OnUpdate", function(_, elapsed)
         acc = acc + (elapsed or 0)
-        if acc < MINI_TICK then return end
+        if acc < MAP_TICK then return end
         acc = 0
         NA.SafeCall(MS.UpdateWorld)
     end)
@@ -164,18 +207,12 @@ end
 
 NA.OnInit(function()
     local driver = CreateFrame("Frame")
-    local accSpots, accMini = SPOT_TICK, 0
+    local acc = SPOT_TICK
     driver:SetScript("OnUpdate", function(_, elapsed)
-        elapsed = elapsed or 0
-        accSpots, accMini = accSpots + elapsed, accMini + elapsed
-        if accSpots >= SPOT_TICK then
-            accSpots = 0
-            NA.SafeCall(refreshSpots)
-        end
-        if accMini >= MINI_TICK then
-            accMini = 0
-            NA.SafeCall(MS.UpdateMini)
-        end
+        acc = acc + (elapsed or 0)
+        if acc < SPOT_TICK then return end
+        acc = 0
+        NA.SafeCall(refreshSpots)
     end)
     MS.driver = driver
     attachWorld()
