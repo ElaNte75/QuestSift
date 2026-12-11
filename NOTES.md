@@ -29,6 +29,9 @@
   our own drawing on the map canvas (the game's quest areas take no add-on points): thin line + light fill
   in the Options -> Map look; not on the minimap (user: one oval per group, minimap marks dropped)
   (UI/MapItemSpots.lua). Waiting for the user's look in game: position, zoom, look.
+- 2026-12-11 Tooltip on the oval: quest title, 1. Here: get item - sources, 2. Then: objectives (game text) +
+  special steps, 3. Hand it in to X; done = green tick. Hover only, clicks pass to the map. The shape need
+  not be an oval (user): a free shape hugging the places is fine if it suits better.
 - 2026-12-06 Mob needed by several quests: small number next to the "!" (from 2 up). The progress shown
   is the focused quest's, else the one highest in the list, else the tooltip's order
   (Mobs/MobLook.lua, Mobs/QuestMobMarker.lua, UI/Tracker.lua visibleOrder).

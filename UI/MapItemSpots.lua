@@ -8,6 +8,8 @@
 --     the game's blue
 --   * on the map you are looking at (any zone); the item is in your bags, or the quest is ready to
 --     hand in: the oval goes away. Not on the minimap (the arrow leads you there).
+--   * point at it: a tooltip with the quest's steps - 1. here: get the item (who drops it),
+--     2. the quest's objectives, 3. who to hand it in to; done steps green with a tick
 -- The game draws its own quest areas itself and takes no points from add-ons, so this oval is ours,
 -- drawn on the map's own canvas so it follows zoom and scrolling.
 -- User decisions 2026-12-11: our own marks (not the game's yellow waypoint); an oval per group
@@ -114,11 +116,61 @@ local function groupsOf(points)
     return out
 end
 
+-- ---------------------------------------------------------------- tooltip: the quest's steps
+local GREEN, WHITE, GOLD = { 0.3, 1, 0.3 }, { 1, 1, 1 }, { 1, 0.82, 0.3 }
+local TICK_MARK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:0|t "
+
+local function line(tip, text, done)
+    local c = done and GREEN or WHITE
+    tip:AddLine((done and TICK_MARK or "") .. text, c[1], c[2], c[3], true)
+end
+
+function MS.ShowSteps(owner)
+    local id = focusedID()
+    local QS = NA.QuestSteps
+    if not (id and QS) then return end
+    local tip = GameTooltip
+    tip:SetOwner(owner, "ANCHOR_CURSOR")
+    local title = call(C_QuestLog.GetTitleForQuestID, id) or ""
+    tip:SetText(title, GOLD[1], GOLD[2], GOLD[3])
+    -- 1. here: the missing items and where they come from
+    local missing = QS.Missing and QS.Missing(id) or {}
+    for _, itemID in ipairs(missing) do
+        local from = QS.ItemSources(itemID)
+        line(tip, "1. Here: get " .. QS.ItemName(itemID) .. (from and (" - " .. from) or ""), false)
+    end
+    -- 2. the quest's objectives as the game writes them
+    local ok, objs = pcall(NA.QuestState.Objectives, id)
+    if ok and type(objs) == "table" then
+        for _, o in ipairs(objs) do
+            if type(o.text) == "string" and o.text ~= "" then
+                line(tip, "2. Then: " .. o.text, o.finished)
+            end
+        end
+    end
+    -- special steps the database has words for
+    for _, st in ipairs(QS.After(id)) do
+        if st.kind ~= "turnin" then line(tip, "2. Then: " .. st.text, false) end
+    end
+    -- 3. hand it in
+    local who = QS.HandIn(id)
+    if who then line(tip, "3. Hand it in to " .. who, false) end
+    tip:Show()
+end
+
 local function ovalFrame(i, canvas)
     local o = ovals[i]
     if o then return o end
     o = CreateFrame("Frame", nil, canvas)
-    o:EnableMouse(false)
+    -- pointing shows the steps; clicks go through to the map
+    if o.SetMouseMotionEnabled and o.SetMouseClickEnabled then
+        o:SetMouseMotionEnabled(true)
+        o:SetMouseClickEnabled(false)
+    else
+        o:EnableMouse(true)
+    end
+    o:SetScript("OnEnter", function(self) NA.SafeCall(MS.ShowSteps, self) end)
+    o:SetScript("OnLeave", function() GameTooltip:Hide() end)
     o.fill = o:CreateTexture(nil, "BACKGROUND")
     o.fill:SetAllPoints()
     if o.CreateMaskTexture then
