@@ -16,6 +16,12 @@
   "QuestSift Development"), joined through one "door" in the release.
 
 ## Open
+- (2026-12-14, to fix next session) Helper item picked up (Etched Phial, "The Sacred Flame"): nothing tells
+  you that you got it; only the quest list's item button lit up. Wanted: a short on-screen message for a
+  few seconds ("Got Etched Phial").
+- (2026-12-14, to fix next session) After picking it up, the mobs that drop the helper item (dryads) still
+  show 0/1 - the quest's count, not "helper done". They should show done (green tick, as for Ishamuhale's
+  Fresh Zhevra Carcass) once you hold the item.
 - Quest progress in the list could lag behind the game (8/10 shown at 10/10). Fix in 0.1.3
   (Data/QuestState.lua); not yet confirmed on a real timed / escort quest.
 
