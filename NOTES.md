@@ -16,7 +16,7 @@
   "QuestSift Development"), joined through one "door" in the release.
 
 ## Open
-- (2026-12-14, to fix next session) Helper item picked up (Etched Phial, "The Sacred Flame"): nothing tells
+- (2026-12-14, to fix next session, for EVERY quest with a helper item - the example is only an example) Helper item picked up (e.g. Etched Phial, "The Sacred Flame"): nothing tells
   you that you got it; only the quest list's item button lit up. Wanted: a short on-screen message for a
   few seconds ("Got Etched Phial").
 - (2026-12-14, to fix next session) After picking it up, the mobs that drop the helper item (dryads) still
@@ -26,6 +26,7 @@
   (Data/QuestState.lua); not yet confirmed on a real timed / escort quest.
 
 ## Decisions
+- Every fix is general: it works for every quest of that kind, never for one quest only (user, 2026-12-11/14).
 - 2026-12-11 Arrow detour for missing helper items (every quest, not one): while a helper item
   (Questie requiredSourceItems, not an objective, not the giver's item) is missing and the quest isn't ready,
   the arrow points to the nearest spawn on this map of the mobs / objects / vendors that give it; hidden if
