@@ -31,7 +31,7 @@
   objective of that quest and the open line doesn't name the mob (Mobs/MobHelperItems.lua titleHeld).
 - 2026-12-27 QuestieDB is read through GetLibQuestieDB (contract 6); the old global names only as fallback
   (Data/QuestieDBLink.lua). The game's 1.60.1.71619 needs no change (Interface 16001).
-- CurseForge has 0.1.4 (2026-12-06). Before writing CHANGELOG lines, check what is already released.
+- CurseForge has 0.1.5 (uploaded 2026-12-27, was under review). Before writing CHANGELOG lines, check what is already released.
 - Every fix is general: it works for every quest of that kind, never for one quest only (user, 2026-12-11/14).
 - 2026-12-11 Arrow detour for missing helper items (every quest, not one): while a helper item
   (Questie requiredSourceItems, not an objective, not the giver's item) is missing and the quest isn't ready,
