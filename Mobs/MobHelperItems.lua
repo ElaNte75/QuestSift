@@ -92,6 +92,12 @@ local function isObjectiveMob(questID, npcID)
             for _, npc in ipairs(DB.Item(it[1], "npcDrops") or {}) do if npc == npcID then return true end end
         end
     end
+    -- "kill any of these": { { npcID, ... }, npcID, text }
+    for _, k in ipairs(type(o[5]) == "table" and o[5] or {}) do
+        for _, npc in ipairs(type(k) == "table" and type(k[1]) == "table" and k[1] or {}) do
+            if npc == npcID then return true end
+        end
+    end
     return false
 end
 
@@ -126,14 +132,47 @@ function MH.ObjectiveNames(questID, npcID)
     return out
 end
 
--- The mark's quests (tooltip titles; or, when the game marks the mob without naming a quest, the
--- quests it gives a helper item for) all want from it only helper items you already hold.
--- quests = the tooltip's { title, open } list (Mobs/QuestMobMarker.lua), may be nil
-function MH.AllHeld(unit, titles, quests)
-    if not MH.On() then return false end
+-- Does this quest want from this mob only helper items you already hold?
+-- The tooltip may still show an open count for the quest ("The Sacred Flame": 0/1 Filled Etched Phial
+-- on the dryads that give the EMPTY phial). That count is not this mob's when QuestieDB says the mob
+-- is no objective of the quest - unless the open line names the mob itself.
+local function titleHeld(title, helpers, npcID, quests, mobName)
+    local q = byTitle[title]
+    if not q or isObjectiveMob(q, npcID) then return false end
+    local any = false
+    for _, e in ipairs(helpers) do
+        if e.title == title then
+            any = true
+            if e.have < 1 then return false end
+        end
+    end
+    if not any then return false end
+    for _, t in ipairs(quests or {}) do
+        if t.title == title then
+            for _, line in ipairs(t.openLines or {}) do
+                if mobName and line:lower():find(mobName, 1, true) then return false end
+            end
+        end
+    end
+    return true
+end
+
+local function helpersOf(unit)
+    if not MH.On() then return nil end
     local ok, guid = pcall(UnitGUID, unit)
     local npcID = ok and MH.NpcID(guid)
     local helpers = npcID and MH.ForNpc(npcID)
+    if not helpers then return nil end
+    local okN, name = pcall(UnitName, unit)
+    name = okN and type(name) == "string" and not isSecret(name) and name ~= "" and name:lower() or nil
+    return helpers, npcID, name
+end
+
+-- The mark's quests (tooltip titles; or, when the game marks the mob without naming a quest, the
+-- quests it gives a helper item for) all want from it only helper items you already hold.
+-- quests = the tooltip's { title, open, openLines } list (Mobs/QuestMobMarker.lua), may be nil
+function MH.AllHeld(unit, titles, quests)
+    local helpers, npcID, name = helpersOf(unit)
     if not helpers then return false end
     local want = {}
     if titles and #titles > 0 then
@@ -142,21 +181,21 @@ function MH.AllHeld(unit, titles, quests)
         for _, e in ipairs(helpers) do want[e.title] = true end
     end
     for title in pairs(want) do
-        for _, t in ipairs(quests or {}) do
-            if t.title == title and (t.open or 0) > 0 then return false end
-        end
-        local q = byTitle[title]
-        if not q or isObjectiveMob(q, npcID) then return false end
-        local any = false
-        for _, e in ipairs(helpers) do
-            if e.title == title then
-                any = true
-                if e.have < 1 then return false end
-            end
-        end
-        if not any then return false end
+        if not titleHeld(title, helpers, npcID, quests, name) then return false end
     end
     return next(want) ~= nil
+end
+
+-- the titles without the quests whose helper item from this mob you already hold
+function MH.WithoutHeld(unit, titles, quests)
+    if not titles or #titles < 2 then return titles end
+    local helpers, npcID, name = helpersOf(unit)
+    if not helpers then return titles end
+    local out = {}
+    for _, t in ipairs(titles) do
+        if not titleHeld(t, helpers, npcID, quests, name) then out[#out + 1] = t end
+    end
+    return out
 end
 
 -- ---------------------------------------------------------------- the mob's tooltip

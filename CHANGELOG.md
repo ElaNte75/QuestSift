@@ -1,10 +1,17 @@
 # QuestSift changelog
 
-## 0.1.4
+## 0.1.5
 
 - The arrow first leads you to an item the quest needs but you don't have yet (e.g. "The Sacred Flame": first the dryads that carry the empty Etched Phial, then the moonwell). It points at the nearest place on your map where the item drops, is found or sold; once the item is in your bags it goes back to the quest's own spot. If the item is only found in another zone, the arrow stays hidden (the quest box says where)
 - The world map shows an oval around the places where you get that missing item (one oval per group of places close together), with a thin line and a light fill in the colour chosen for the quest areas; it goes away once you have it
 - Point at that oval for the quest's steps: 1. here, get the item (and who drops it), 2. the quest's objectives, 3. who to hand it in to; done steps green with a tick
+- A message on the screen for 4 seconds when you pick up an item a quest needs but doesn't count (e.g. "Got Etched Phial")
+- Once you hold that item, the mobs that drop it show the green tick also when their tooltip still shows the quest's own count (0/1)
+- A mob that gives such an item and also counts for another quest shows only the other quest's progress once you hold the item
+- Ready for the coming QuestieDB versions (reads it the new, official way)
+
+## 0.1.4
+
 - A mob that several of your quests need shows a small number next to its "!" (2, 3...). The progress next to the mark (e.g. 3/10) is the focused quest's; without a focus, the one highest in your list
 
 ## 0.1.3

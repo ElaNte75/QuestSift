@@ -25,7 +25,21 @@ local function call(fn, ...)
 end
 
 local QDB, IDB, LQ, NDB, ODB
+local CONTRACT = 6 -- the version of QuestieDB's rules for add-ons that we were written for
+local function isDB(t) return type(t) == "table" and type(t.Get) == "function" end
 local function find()
+    -- the official way in (QuestieDB with contract 6 or newer); the names further down are going away
+    if type(_G.GetLibQuestieDB) == "function" then
+        local ok, lib = pcall(_G.GetLibQuestieDB, CONTRACT, ADDON)
+        if ok and type(lib) == "table" and isDB(lib.Quest) and type(lib.Quest.GetAllIds) == "function" then
+            LQ, QDB = lib, lib.Quest
+            IDB = isDB(lib.Item) and lib.Item or nil
+            NDB = isDB(lib.Npc) and lib.Npc or nil
+            ODB = isDB(lib.Object) and lib.Object or nil
+            return
+        end
+    end
+    -- an older QuestieDB
     local q, i, l = _G.QuestDB, _G.ItemDB, _G.LibQuestieDB
     if type(q) == "table" and type(q.Get) == "function" and type(q.GetAllIds) == "function" then QDB = q end
     if type(i) == "table" and type(i.Get) == "function" then IDB = i end

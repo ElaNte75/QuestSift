@@ -60,6 +60,7 @@ UI/HeaderToggles.lua
 Compat/HideBlizzard.lua
 Quests/CompleteSound.lua
 Quests/FailSound.lua
+Quests/HelperPickup.lua
 Mobs/MobLook.lua
 Mobs/QuestMobMarker.lua
 Mobs/ObjectProgress.lua

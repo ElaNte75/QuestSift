@@ -121,6 +121,8 @@ local function readTooltip(unit)
                         cur.fractions = cur.fractions + 1
                         if tonumber(a) < tonumber(b) then
                             cur.open = cur.open + 1
+                            cur.openLines = cur.openLines or {}
+                            cur.openLines[#cur.openLines + 1] = text
                             cur.progress = cur.progress or (a .. "/" .. b) -- shown next to the mark (Mobs/MobLook.lua)
                         end
                     end
@@ -356,6 +358,11 @@ function Marker.UpdateUnit(unit)
     -- the quest's own text naming a quest item you hold (Mobs/MobTextItems.lua)
     local held = related and ((NA.MobHelperItems and NA.MobHelperItems.AllHeld(unit, titles, quests))
         or (NA.MobTextItems and NA.MobTextItems.AllHeld(unit, titles, quests)))
+    -- needed for one quest, but for another it only gives a helper item you hold: leave that one out
+    -- (its 0/1 is not this mob's)
+    if related and not held and NA.MobHelperItems then
+        titles = NA.MobHelperItems.WithoutHeld(unit, titles, quests)
+    end
     local counts = related and not held and not ignoredAsTapped(unit)
     relatedUnits[unit] = (counts and #titles > 0) and { guid = UnitGUID(unit), titles = titles } or nil
     if related then

@@ -85,6 +85,7 @@ local function helperIDs(questID)
     end
     return out
 end
+HI.IDs = helperIDs -- also used by Quests/HelperPickup.lua
 
 local function usable(itemID)
     local f = (C_Item and C_Item.GetItemSpell) or GetItemSpell
